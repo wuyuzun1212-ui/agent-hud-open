@@ -1,0 +1,27 @@
+name: Build Muse Test (macOS)
+on:
+  workflow_dispatch:
+  push:
+    branches: [muse-test]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - run: mkdir -p src/apps/desktop/src-tauri/resources
+      - name: Build app bundle (coexists with original Agent HUD)
+        run: pnpm tauri build --bundles app || cargo build --release -p agent-hud-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agent-HUD-Muse-Test-macOS
+          path: |
+            **/bundle/macos/*.app
+            target/release/bundle/macos/*.app
+          if-no-files-found: warn
