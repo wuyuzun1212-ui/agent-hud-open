@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,4 +25,3 @@ jobs:
             **/bundle/macos/*.app
             target/release/bundle/macos/*.app
           if-no-files-found: warn
-# trigger ci
