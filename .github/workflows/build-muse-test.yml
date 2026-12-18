@@ -25,3 +25,4 @@ jobs:
             **/bundle/macos/*.app
             target/release/bundle/macos/*.app
           if-no-files-found: warn
+# trigger ci
