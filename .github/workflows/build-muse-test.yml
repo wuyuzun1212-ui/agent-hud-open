@@ -17,11 +17,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: mkdir -p src/apps/desktop/src-tauri/resources
       - name: Build app bundle (coexists with original Agent HUD)
-        run: pnpm tauri build --bundles app || cargo build --release -p agent-hud-desktop
+        run: pnpm run build:macos -- --bundle
       - uses: actions/upload-artifact@v4
         with:
           name: Agent-HUD-Muse-Test-macOS
           path: |
             **/bundle/macos/*.app
             target/release/bundle/macos/*.app
-          if-no-files-found: warn
+          if-no-files-found: error
