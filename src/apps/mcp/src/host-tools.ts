@@ -103,6 +103,8 @@ export const caller = (meta: Record<string, unknown> | undefined) => {
   const opencode = meta?.["ai.opencode/sessionID"];
   if (typeof opencode === "string" && opencode)
     return { client: "opencode", sessionId: opencode, turnId: null };
+  const muse = firstString(meta, ["muse/sessionId", "muse/session_id"]);
+  if (muse) return { client: "muse", sessionId: muse, turnId: null };
   const session = claudeSession();
   if (session) return { client: "claude", sessionId: session, turnId: null };
   const genericCodex = firstString(meta, ["threadId", "thread_id"]);

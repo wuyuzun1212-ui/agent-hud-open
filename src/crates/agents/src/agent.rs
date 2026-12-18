@@ -3,7 +3,8 @@ use crate::hooks::{Hooks, Observer};
 use crate::{acp::Acp, Channel, Discovery, PerOs, Replies, Sessions, Source};
 use crate::{
     alma, antigravity, ark, buddy, claude, cline, codex, copilot, cursor, deepseek, devin, droid,
-    glm, goose, grok, hermes, kimi, minimax, minimax_code, openclaw, opencode, pi, qoder, qwen,
+    glm, goose, grok, hermes, kimi, minimax, minimax_code, muse, openclaw, opencode, pi, qoder,
+    qwen,
     trae, zcode,
 };
 
@@ -85,6 +86,7 @@ pub static ALL: &[&Agent] = &[
     &cline::CLINE,
     &cline::ROO_CODE,
     &goose::AGENT,
+    &muse::AGENT,
 ];
 
 /// Every account reader, in the order the engine reads them, one at a

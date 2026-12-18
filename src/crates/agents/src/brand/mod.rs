@@ -78,6 +78,7 @@ pub static ALL: &[&Brand] = &[
     &crate::minimax::brand::BRAND,
     &crate::minimax_code::brand::BRAND,
     &crate::ark::brand::BRAND,
+    &crate::muse::brand::BRAND,
 ];
 
 /// The brand with this id.
