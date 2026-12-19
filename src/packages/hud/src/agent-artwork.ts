@@ -37,6 +37,8 @@ export const ORIGINAL_ARTWORK_FILES = {
   TRAE: "trae",
   "TRAE CN": "trae",
   TeleAgent: "teleagent",
+  // Jarvis, Ethan's Muse agent: his Jett avatar, circular crop.
+  Muse: "muse",
 } as const;
 type OriginalVendor = keyof typeof ORIGINAL_ARTWORK_FILES;
 const vendors: Readonly<Record<string, OriginalVendor>> = {
@@ -74,6 +76,7 @@ const vendors: Readonly<Record<string, OriginalVendor>> = {
   trae: "TRAE",
   "trae-cn": "TRAE CN",
   teleagent: "TeleAgent",
+  muse: "Muse",
 };
 const templates: ReadonlySet<OriginalVendor> = new Set([
   "Grok",

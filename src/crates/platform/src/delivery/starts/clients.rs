@@ -91,10 +91,15 @@ impl SessionStarts {
         project: Option<&codex::Project>,
     ) -> Result<StartReceipt> {
         let message_id = format!("agent-hud:{}", request.request_id);
+        // Start through the same copy queue delivery prefers: the desktop
+        // app's own Codex first. The person's PATH copy may be older or
+        // broken (missing its platform package), which made thread/start
+        // time out and the desktop app reconnect on every HUD send.
         let executable = self
             .config
-            .codex()
-            .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?;
+            .codex_queue()
+            .ok_or_else(|| Failure::Unavailable("Codex executable".into()))?
+            .program()?;
         let mut server = StdioServer::open(
             &executable,
             &self.config.codex_data,

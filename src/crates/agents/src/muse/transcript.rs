@@ -123,6 +123,30 @@ impl Log {
             newer(&mut self.live.last_message_at, at);
             let known = self.source_state["museUpdatedMs"].as_i64().unwrap_or(0);
             self.source_state["museUpdatedMs"] = json!(known.max(at));
+            // Workflow lines: the bridge appends one line per step Jarvis
+            // takes (`text`/`event`, optionally `role`), so the web
+            // workbench timeline shows Muse's flow beside the local
+            // clients instead of a bare session row.
+            if let Some(step) = first(v, &["text", "event", "message", "summary"])
+                .and_then(text)
+                .filter(|step| !step.trim().is_empty())
+            {
+                let running = flag(v, &["running"], "running");
+                let turn_id = first(v, &["turnId", "turn_id", "stepId"])
+                    .and_then(text)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| format!("muse-step-{at}"));
+                self.live.observe_source(
+                    &turn_id,
+                    running,
+                    Some(at),
+                    at,
+                    (!running).then_some("completed"),
+                );
+                if let Some(turn) = self.live.turns.back_mut() {
+                    turn.message = Some(step.into());
+                }
+            }
         }
     }
 }
@@ -224,5 +248,17 @@ mod tests {
         assert!(log.archived && !log.deleted);
         log.parse(&json!({"id": "jarvis-main", "status": "deleted", "updated": 1_796_900_000_000i64}));
         assert!(log.deleted);
+    }
+
+    #[test]
+    fn a_workflow_line_becomes_a_timeline_turn() {
+        let mut log = mailbox();
+        log.parse(&json!({"id": "jarvis-main", "title": "Jarvis", "updated": 1_796_800_000_000i64}));
+        log.parse(&json!({"id": "jarvis-main", "updated": 1_796_800_060_000i64,
+            "text": "同步 Agent HUD 0.7.12 并构建安装"}));
+        let turn = log.live.turns.back().expect("a turn");
+        assert_eq!(turn.message.as_deref(), Some("同步 Agent HUD 0.7.12 并构建安装"));
+        assert!(!turn.running);
+        assert_eq!(turn.outcome.as_deref(), Some("completed"));
     }
 }

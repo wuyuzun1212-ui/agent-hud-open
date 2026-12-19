@@ -44,6 +44,7 @@ pub(crate) fn engine_places(
         let paths = &mut codex_apps;
         let engines = |app: PathBuf| {
             [
+                "Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
                 "Contents/Resources/codex-cli/bin/codex",
                 "Contents/Resources/codex",
             ]
