@@ -49,7 +49,17 @@ pub const MAX_TURNS: usize = 128;
 ///
 /// 9 reads every log on disk, whatever its age, and keeps every call in it;
 /// 8 read only logs written in the last 31 days and kept 31 days of calls.
-pub const DATA_VERSIONS: &[(&str, u32)] = &[("0.6.0", 7), ("0.6.0-beta.6", 8), ("0.6.0-beta.8", 9)];
+///
+/// 10 reads Muse's mailbox log (`~/.muse-hud/sessions.jsonl`) by its own
+/// rule, so the session takes the id its line names (`muse:jarvis-main`)
+/// instead of the file's stem a checkpoint from before the Muse parser
+/// kept (`sessions`), which no reply could be addressed back to.
+pub const DATA_VERSIONS: &[(&str, u32)] = &[
+    ("0.6.0", 7),
+    ("0.6.0-beta.6", 8),
+    ("0.6.0-beta.8", 9),
+    ("0.7.12-dev.1", 10),
+];
 
 /// The data version this build reads logs by.
 pub const DATA_VERSION: &str = DATA_VERSIONS[DATA_VERSIONS.len() - 1].0;

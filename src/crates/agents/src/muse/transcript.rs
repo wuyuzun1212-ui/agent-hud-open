@@ -194,6 +194,23 @@ mod tests {
     }
 
     #[test]
+    fn a_line_without_a_clock_still_names_the_session() {
+        // The bridge's first mailbox line carried no timestamp; the id
+        // must still be the session's, not the file's stem (`sessions`),
+        // or replies addressed to `muse:jarvis-main` find no session.
+        let mut log = mailbox();
+        assert_eq!(log.id, "sessions");
+        log.parse(&json!({
+            "id": "muse:jarvis-main",
+            "client": "muse",
+            "title": "Jarvis · Muse 主会话",
+            "state": "idle",
+        }));
+        assert_eq!(log.id, "muse:jarvis-main");
+        assert!(log.observed);
+    }
+
+    #[test]
     fn a_line_without_an_id_is_not_a_session() {
         let mut log = mailbox();
         log.parse(&json!({"title": "Jarvis", "updated": "2026-12-19T01:00:00Z"}));
