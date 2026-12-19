@@ -113,6 +113,14 @@ impl LocalClients {
             hook_capability(Provider::Kimi),
             hook_capability(Provider::Pi),
             hook_capability(Provider::OpenCode),
+            Capability {
+                provider: Provider::Muse,
+                supported: true,
+                operations: vec![Operation::Automatic, Operation::Enqueue],
+                plugin_preparation: false,
+                automatic_installation: false,
+                notice: "Messages are appended to Muse's inbox file (~/.muse-hud/inbox.jsonl), which Muse polls; there is no acknowledgement, so a sent message reads queued until Muse takes it.".into(),
+            },
         ]
     }
     /// Whether Claude Code session `session_id` runs a plugin that puts words
@@ -199,6 +207,7 @@ impl LocalClients {
                         None
                     }
                     Provider::Antigravity => Some(false),
+                    Provider::Muse => Some(valid_session_id(Provider::Muse, &target.session_id)),
                     provider if provider.uses_hook_channel() => Some(
                         hook_supported_on(provider, crate::os::OS)
                             && valid_session_id(provider, &target.session_id),
@@ -235,6 +244,9 @@ impl LocalClients {
                     }
                     Provider::Antigravity => Cow::Borrowed(
                         "Known cascade; local language server availability is verified at submission",
+                    ),
+                    Provider::Muse => Cow::Borrowed(
+                        "Known session; the message is appended to Muse's inbox file, which Muse polls",
                     ),
                     provider
                         if provider.uses_observer()

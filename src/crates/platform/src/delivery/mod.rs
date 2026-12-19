@@ -23,6 +23,7 @@ mod files;
 pub mod fixtures;
 mod handoffs;
 mod journal;
+mod muse;
 pub mod kap;
 pub mod models;
 pub mod process;

@@ -233,7 +233,8 @@ impl SessionStarts {
             | Provider::WorkBuddy
             | Provider::ZCode
             | Provider::Qoder
-            | Provider::Kimi => Err(Failure::Unsupported(format!(
+            | Provider::Kimi
+            | Provider::Muse => Err(Failure::Unsupported(format!(
                 "Agent HUD does not start {} sessions",
                 request.provider.as_str()
             ))),

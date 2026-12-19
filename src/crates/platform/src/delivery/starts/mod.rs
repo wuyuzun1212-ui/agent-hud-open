@@ -257,7 +257,8 @@ impl SessionStarts {
             | Provider::Qoder
             | Provider::Kimi
             | Provider::Pi
-            | Provider::OpenCode => None,
+            | Provider::OpenCode
+            | Provider::Muse => None,
         }
     }
     /// Whether the client's desktop app is installed (cached for 60s when
@@ -315,7 +316,8 @@ pub(crate) fn desktop_in(entries: &[PathBuf], provider: Provider) -> bool {
         | Provider::Qoder
         | Provider::Kimi
         | Provider::Pi
-        | Provider::OpenCode => return false,
+        | Provider::OpenCode
+        | Provider::Muse => return false,
     };
     entries.iter().any(|entry| {
         if entry.is_file() {

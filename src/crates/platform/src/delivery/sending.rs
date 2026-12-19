@@ -217,6 +217,11 @@ impl LocalClients {
                 receipt.reason = None;
                 receipt.clone()
             }),
+            Provider::Muse => muse::leave(request, now).map(|state| {
+                receipt.state = state;
+                receipt.reason = None;
+                receipt.clone()
+            }),
             Provider::Cursor
             | Provider::Trae
             | Provider::WorkBuddy
@@ -297,6 +302,10 @@ impl LocalClients {
         let mut attempt =
             read_attempt(&file)?.ok_or_else(|| Failure::Unavailable("Unknown request".into()))?;
         attempt.receipt.state = match provider {
+            Provider::Muse if attempt.receipt.state == DeliveryState::Cancelled => {
+                DeliveryState::Cancelled
+            }
+            Provider::Muse => muse::cancel(session_id, request_id)?,
             _ if self.withdraw_waiting(&file) => {
                 attempt.receipt.reason = None;
                 DeliveryState::Cancelled

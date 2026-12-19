@@ -18,6 +18,10 @@ pub enum Provider {
     /// (its mailbox), at once even while the session is idle.
     Pi,
     OpenCode,
+    /// Muse takes a message through its inbox file
+    /// (`~/.muse-hud/inbox.jsonl`, `delivery::muse`), which it polls; its
+    /// brand names no delivery way, so its abilities are stated here.
+    Muse,
 }
 impl Provider {
     pub fn as_str(self) -> &'static str {
@@ -34,6 +38,7 @@ impl Provider {
             Self::Kimi => "kimi",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
+            Self::Muse => "muse",
         }
     }
     /// What its agent says of its sessions and takes on them; None where its
@@ -55,11 +60,12 @@ impl Provider {
             "kimi" => Some(Self::Kimi),
             "pi" => Some(Self::Pi),
             "opencode" => Some(Self::OpenCode),
+            "muse" => Some(Self::Muse),
             _ => None,
         }
     }
     /// Every client, in the order clients are offered.
-    pub const ALL: [Provider; 12] = [
+    pub const ALL: [Provider; 13] = [
         Self::Claude,
         Self::Codex,
         Self::Antigravity,
@@ -72,6 +78,7 @@ impl Provider {
         Self::Kimi,
         Self::Pi,
         Self::OpenCode,
+        Self::Muse,
     ];
     /// What the client can do with Agent HUD's messages. Where its clients
     /// differ it is the command line's row, and whoever asks for a session
@@ -83,6 +90,19 @@ impl Provider {
     /// differ: read from its brand (`agents::brand`), which every client a
     /// message goes to has.
     pub fn abilities_of(self, client: Client) -> Abilities {
+        if self == Self::Muse {
+            // Its brand has no delivery way: a message is appended to
+            // Muse's inbox file and queued there until Muse takes it,
+            // idle or not; no steer, no
+            // model with a message, and Agent HUD starts no Muse session.
+            return Abilities {
+                takes: Takes::App,
+                steer: false,
+                model_per_message: false,
+                starts: Starts::Nobody,
+                idle: Idle::Same,
+            };
+        }
         let brand = agent_hud_agents::brand::by_id(self.as_str());
         of_brand(brand.expect("a brand"), client, crate::os::OS)
     }
@@ -332,6 +352,7 @@ mod tests {
             Kimi => 9,
             Pi => 10,
             OpenCode => 11,
+            Muse => 12,
         };
         for provider in Provider::ALL {
             assert_eq!(Provider::ALL[position(provider)], provider);
@@ -401,6 +422,7 @@ mod tests {
                 (Takes::StopHook, false, false, Starts::Nobody)
             }
             Pi | OpenCode => (Takes::Observer, false, false, Starts::Person),
+            Muse => (Takes::App, false, false, Starts::Nobody),
         };
         for provider in Provider::ALL {
             for client in [Cli, Other] {

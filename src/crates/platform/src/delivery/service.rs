@@ -212,5 +212,13 @@ pub(crate) fn valid_session_id(provider: Provider, value: &str) -> bool {
         | Provider::Kimi
         | Provider::Pi
         | Provider::OpenCode => hook_session_key(provider, value).is_some(),
+        // Muse's own session ids, passed through to its inbox as given.
+        Provider::Muse => {
+            !value.is_empty()
+                && value.len() <= 128
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+        }
     }
 }
