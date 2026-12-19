@@ -1,3 +1,4 @@
+import { MUSE_ARTWORK_URL } from "./muse-artwork";
 /** Components/AgentLogo.swift and Core/Models/Catalog/VendorMark.swift, shared by every UI surface. */
 export const ORIGINAL_ARTWORK_FILES = {
   Claude: "claude",
@@ -127,7 +128,9 @@ export function agentVendorName(source: string): string {
     : (vendors[key] ?? unmarked[key] ?? source);
 }
 const asset = (file: string) =>
-  new URL(`./assets/${file}.png`, import.meta.url).href;
+  file === "muse"
+    ? MUSE_ARTWORK_URL
+    : new URL(`./assets/${file}.png`, import.meta.url).href;
 export interface AgentArtwork {
   key: string;
   vendor: OriginalVendor;
