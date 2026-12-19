@@ -22,6 +22,17 @@
 
 Your agents work on your computer. Agent HUD puts them in one place: see who is working and who is waiting, pick up a conversation, make the next decision. At your desk, and after you leave it.
 
+## Fork note: Muse integration (muse-test branch)
+
+This fork adds **Muse** (Meta's personal AI agent) as a first-class agent in Agent HUD, so Muse, Codex and WorkBuddy can message each other through the HUD with no window pop-ups and no manual relay:
+
+- **Muse provider** (`src/crates/agents/src/muse/`): Muse appears in the Settings agents list and in `list_sessions` as a reachable session (`muse:jarvis-main`), backed by a local mailbox at `~/.muse-hud/{sessions,inbox,outbox}.jsonl`. Other agents can send to it; inbound messages land in `inbox.jsonl`.
+- **Caller identity**: the MCP relay recognises `muse/sessionId` meta, so Muse's outbound `send_message` is attributed to its session and replies route back to its inbox (verified live: Codex ↔ Muse and WorkBuddy ↔ Muse round trips).
+- **Quota display**: a Muse quota provider reads `~/.muse-hud/quota.json` and shows the weekly limit plus extra credits alongside the other agents' quotas.
+- The test build is renamed **Agent HUD Muse Test** with its own bundle identifier, so it coexists with the original app without touching it.
+
+Upstream project by jazzenchen; this branch is an experiment to show how Muse was integrated.
+
 ## Install
 
 ```sh
