@@ -123,6 +123,7 @@ pub static ACCOUNTS: &[&crate::account::Provider] = &[
     &crate::buddy::account::CODEBUDDY_CN,
     &trae::account::TRAE,
     &trae::account::TRAE_CN,
+    &muse::account::PROVIDER,
 ];
 
 /// Where a session of `source` opens, as its agent says (`Discovery::session_target`):

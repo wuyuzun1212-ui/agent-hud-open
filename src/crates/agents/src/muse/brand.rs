@@ -16,5 +16,5 @@ pub static BRAND: Brand = Brand {
     }],
     sessions: Sessions::Apart,
     agents: None,
-    quota: &[],
+    quota: &["muse"],
 };

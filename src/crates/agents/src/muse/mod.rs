@@ -4,6 +4,7 @@
 //! Agent HUD's MCP server as `--client=muse`. `sessions.jsonl` names the
 //! cloud sessions (`muse/transcript.rs` reads it), so `muse:jarvis-main`
 //! lists beside the local clients' sessions.
+pub mod account;
 pub mod brand;
 pub mod transcript;
 
