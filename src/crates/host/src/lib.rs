@@ -39,6 +39,7 @@ mod system;
 mod tools;
 mod tray;
 mod web_sign_in;
+pub mod workbench;
 mod window_caption;
 mod window_events;
 

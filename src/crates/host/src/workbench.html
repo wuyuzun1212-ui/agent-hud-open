@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent HUD 工作台</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.55 -apple-system, "PingFang SC", sans-serif; background: #101014; color: #e8e8ec; }
+  header { padding: 14px 20px; border-bottom: 1px solid #26262e; display: flex; gap: 12px; align-items: baseline; }
+  header h1 { font-size: 16px; margin: 0; }
+  header span { color: #8a8a96; font-size: 12px; }
+  main { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 53px); }
+  #list { overflow-y: auto; border-right: 1px solid #26262e; }
+  .row { padding: 10px 14px; border-bottom: 1px solid #1c1c22; cursor: pointer; }
+  .row:hover { background: #17171d; }
+  .row.active { background: #1d2436; }
+  .row .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { color: #8a8a96; font-size: 12px; display: flex; gap: 8px; }
+  .badge { padding: 0 6px; border-radius: 8px; background: #2a2a34; color: #c9c9d4; }
+  .badge.muse { background: #3d2c5e; color: #d9c8ff; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; align-self: center; }
+  .running { background: #4ade80; } .waiting { background: #facc15; } .idle { background: #55555f; }
+  #detail { overflow-y: auto; padding: 18px 24px; }
+  #detail h2 { margin: 0 0 4px; font-size: 18px; }
+  #detail .sub { color: #8a8a96; margin-bottom: 18px; }
+  .turn { border-left: 2px solid #33333e; padding: 4px 0 4px 16px; margin: 0 0 14px 4px; position: relative; }
+  .turn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #6b6b7a; position: absolute; left: -5px; top: 10px; }
+  .turn.muse::before { background: #a78bfa; }
+  .turn time { color: #8a8a96; font-size: 12px; }
+  .turn .msg { white-space: pre-wrap; word-break: break-word; }
+  .turn .tokens { color: #6b6b7a; font-size: 12px; }
+  .empty { color: #8a8a96; padding: 24px; }
+</style>
+</head>
+<body>
+<header><h1>Agent HUD 工作台</h1><span id="stamp">加载中…</span></header>
+<main>
+  <div id="list"></div>
+  <div id="detail"><div class="empty">选一个会话看它的对话过程。</div></div>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get("t") || "";
+let selected = null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const when = iso => iso ? new Date(iso).toLocaleString("zh-CN", {hour12:false}) : "";
+async function api(path) {
+  const r = await fetch(path + (path.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(token));
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+  return r.json();
+}
+async function loadList() {
+  try {
+    const snap = await api("/api/snapshot");
+    document.getElementById("stamp").textContent = "更新于 " + when(snap.generatedAt);
+    const sessions = (snap.sessions || []).slice().sort((a, b) =>
+      (b.source === "muse") - (a.source === "muse") ||
+      String(b.lastMessageAt || b.updatedAt).localeCompare(String(a.lastMessageAt || a.updatedAt)));
+    document.getElementById("list").innerHTML = sessions.map(s => `
+      <div class="row ${s.id === selected ? "active" : ""}" data-id="${esc(s.id)}">
+        <div class="title">${esc(s.title || s.id)}</div>
+        <div class="meta"><span class="dot ${esc(s.state || "idle")}"></span>
+        <span class="badge ${s.source === "muse" ? "muse" : ""}">${esc(s.source)}</span>
+        <span>${esc(s.modelName || s.model || "")}</span><span>${when(s.lastMessageAt || s.updatedAt)}</span></div>
+      </div>`).join("") || '<div class="empty">暂无会话。</div>';
+    document.querySelectorAll(".row").forEach(row =>
+      row.onclick = () => { selected = row.dataset.id; loadList(); loadDetail(); });
+    if (!selected && sessions.length) { selected = sessions[0].id; loadList(); loadDetail(); }
+  } catch (e) {
+    document.getElementById("stamp").textContent = "读取失败：" + e.message;
+  }
+}
+async function loadDetail() {
+  const box = document.getElementById("detail");
+  if (!selected) return;
+  try {
+    const d = await api("/api/detail?id=" + encodeURIComponent(selected));
+    const s = d.session || {};
+    const turns = (d.turns || []).slice().reverse();
+    const messages = d.messages || [];
+    let html = `<h2>${esc(s.title || selected)}</h2>
+      <div class="sub"><span class="badge ${s.source === "muse" ? "muse" : ""}">${esc(s.source || "")}</span>
+      ${esc(s.modelName || s.model || "")} · ${esc(s.cwd || "")} · 共 ${d.turnCount ?? turns.length} 轮</div>`;
+    if (turns.length) {
+      html += turns.map(t => `<div class="turn ${s.source === "muse" ? "muse" : ""}">
+        <time>${when(t.timestamp)}${t.end ? " → " + when(t.end) : ""}</time>
+        <div class="msg">${esc(t.message || "（无文本）")}</div>
+        <div class="tokens">${t.callCount ? t.callCount + " 次调用 · " : ""}${(t.total ?? ((t.input||0)+(t.output||0))).toLocaleString()} tokens</div>
+      </div>`).join("");
+    } else if (messages.length) {
+      html += messages.map(m => `<div class="turn ${s.source === "muse" ? "muse" : ""}">
+        <time>${when(m.timestamp)} · ${esc(m.role)}</time>
+        <div class="msg">${esc(m.text || "")}</div></div>`).join("");
+    } else {
+      html += '<div class="empty">这个会话还没有可显示的轮次。</div>';
+    }
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = '<div class="empty">详情读取失败：' + esc(e.message) + "</div>";
+  }
+}
+loadList();
+setInterval(() => { loadList(); if (selected) loadDetail(); }, 8000);
+</script>
+</body>
+</html>
