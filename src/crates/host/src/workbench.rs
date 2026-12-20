@@ -249,7 +249,7 @@ fn office_data(snapshot: &Value) -> Value {
     json!({
         "generatedAt": snapshot["generatedAt"],
         "sessions": snapshot["sessions"],
-        "events": inbox_events(),
+        "events": office_events(),
     })
 }
 
@@ -293,14 +293,14 @@ fn office_state(snapshot: &Value) -> Value {
             "task": latest.and_then(|s| s["title"].as_str()).unwrap_or_default(),
         }));
     }
-    let events: Vec<Value> = inbox_events().iter().enumerate().map(|(index, event)| {
+    let events: Vec<Value> = office_events().iter().enumerate().map(|(index, event)| {
         let at = event["at"].as_i64().unwrap_or_default();
         json!({
             "seq": index + 1, "kind": "handoff",
             "from": slot_of(event["from"].as_str().unwrap_or_default()),
             "to": slot_of(event["to"].as_str().unwrap_or("muse")),
             "slot": slot_of(event["from"].as_str().unwrap_or_default()),
-            "label": event["text"], "status": "done",
+            "label": event["text"], "status": if event["state"] == "refused" { "failed" } else { "done" },
             "ts": if at > 0 && at < 10_000_000_000 { at * 1000 } else { at },
         })
     }).collect();
@@ -332,6 +332,82 @@ fn inbox_events() -> Vec<Value> {
     events
 }
 
+/// Every handoff the office shows: incoming (inbox, with words) merged with
+/// the messaging journal (every send, but never the words — only who, whom,
+/// state and time). Jarvis's own outgoing sends get their words back from
+/// `~/.muse-hud/outbox.jsonl`, which bridge.py appends on each send; a
+/// journal row with no outbox match shows its state instead of words.
+/// Deduplicated by message id (the inbox copy wins: it has the words).
+fn office_events() -> Vec<Value> {
+    let mut events = inbox_events();
+    let seen: std::collections::HashSet<String> = events.iter()
+        .filter_map(|e| e["id"].as_str().map(str::to_owned)).collect();
+    let outbox = outbox_rows();
+    for row in journal_rows() {
+        let id = row["id"].as_str().unwrap_or_default();
+        if id.is_empty() || seen.contains(id) { continue; }
+        let from = row["from"]["client"].as_str().unwrap_or_default();
+        let to = row["to"]["client"].as_str().unwrap_or_default();
+        if from.is_empty() || to.is_empty() { continue; }
+        let at = row["sentAtMs"].as_i64().unwrap_or_default();
+        let state = row["state"].as_str().unwrap_or_default();
+        // Words for Jarvis's sends, matched by recipient and send time.
+        let words = outbox.iter()
+            .filter(|o| o["to"].as_str() == Some(to))
+            .min_by_key(|o| (o["at"].as_i64().unwrap_or_default() - at).abs())
+            .filter(|o| (o["at"].as_i64().unwrap_or_default() - at).abs() < 180_000)
+            .and_then(|o| o["text"].as_str());
+        let text = match words {
+            Some(words) => words.chars().take(8000).collect::<String>(),
+            None => {
+                let reason = row["reason"].as_str().unwrap_or_default();
+                if reason.is_empty() {
+                    format!("（正文未存档 · {state}）")
+                } else {
+                    format!("（正文未存档 · {state} · {reason}）")
+                }
+            }
+        };
+        events.push(json!({
+            "id": id, "at": at, "from": from, "to": to,
+            "text": text, "state": state,
+        }));
+    }
+    events.sort_by_key(|e| e["at"].as_i64().unwrap_or_default());
+    if events.len() > 40 { events.drain(..events.len() - 40); }
+    events
+}
+
+fn journal_rows() -> Vec<Value> {
+    let Some(home) = std::env::var_os("HOME") else { return Vec::new() };
+    let home = std::path::Path::new(&home);
+    let mut rows = Vec::new();
+    for folder in ["app.agenthud.mac", "AgentHUDPrivate"] {
+        let path = home.join("Library/Application Support").join(folder)
+            .join("messaging/messages.json");
+        let Ok(text) = std::fs::read_to_string(path) else { continue };
+        let Ok(value) = serde_json::from_str::<Value>(&text) else { continue };
+        let list = value.as_array().cloned()
+            .or_else(|| value["messages"].as_array().cloned())
+            .unwrap_or_default();
+        for row in list {
+            let id = row["id"].as_str().unwrap_or_default().to_owned();
+            if !id.is_empty() && !rows.iter().any(|r: &Value| r["id"] == id) {
+                rows.push(row);
+            }
+        }
+    }
+    rows
+}
+
+fn outbox_rows() -> Vec<Value> {
+    let Some(home) = std::env::var_os("HOME") else { return Vec::new() };
+    let path = std::path::Path::new(&home).join(".muse-hud/outbox.jsonl");
+    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    text.lines().filter_map(|line| serde_json::from_str(line).ok()).collect()
+}
+
+
 fn parse_inbox_line(line: &str) -> Option<Value> {
     let row: Value = serde_json::from_str(line).ok()?;
     let text = row["text"].as_str()?;
@@ -345,7 +421,8 @@ fn parse_inbox_line(line: &str) -> Option<Value> {
         "at": row["at"],
         "from": from,
         "to": "muse",
-        "text": body.chars().take(240).collect::<String>(),
+        "text": body.chars().take(8000).collect::<String>(),
+        "state": "delivered",
     }))
 }
 

@@ -1210,7 +1210,7 @@ function makeActor(key, role, index) {
   const label = document.createElement('button'); label.type = 'button'; label.onclick = () => inspect(key); label.className = 'agent-label';
   const name = document.createElement('strong'); name.textContent = role.name;
   const lamp = document.createElement('span'); lamp.className = 'agent-lamp'; lamp.setAttribute('aria-hidden', 'true');
-  const detail = document.createElement('span'); detail.className = 'agent-state'; detail.textContent = '空闲';
+  const detail = document.createElement('span'); detail.className = 'agent-state'; detail.textContent = ''; detail.hidden = true;
   label.dataset.slot = key; label.append(lamp, name, detail);
   const bubble = document.createElement('span');
   bubble.className = 'activity-bubble';
@@ -1231,7 +1231,7 @@ function refreshInspector() {
   const actor = actors[inspected];
   const message = [...officeMessages].reverse().find(m => m.slot === inspected);
   const start = [...(latest?.office.events || [])].reverse().find(e => e.kind === 'start' && e.slot === inspected);
-  byId('officeJob').textContent = [actor.task || '空闲', actor.active && (actor.workbench || start) ? new Date(actor.workbench?.startedAt ?? start.ts).toLocaleTimeString('zh-CN', {timeZone:'Asia/Shanghai'}) + ' 开始' : ''].filter(Boolean).join(' · ');
+  byId('officeJob').textContent = [actor.task || '', actor.active && (actor.workbench || start) ? new Date(actor.workbench?.startedAt ?? start.ts).toLocaleTimeString('zh-CN', {timeZone:'Asia/Shanghai'}) + ' 开始' : ''].filter(Boolean).join(' · ');
   const reply = message?.text || '';
   if (reply !== inspectorReply) {
     inspectorReply = reply;
@@ -1863,19 +1863,19 @@ function acceptState(state) {
     if (actor.active && !wasActive && (actor.floor !== 2 || actor.liftTrip || onOfficeBreak(actor) || actor.visit)) returnHome(actor);
     actor.statusLabel = actor.active ? (status === 'waiting' && !actor.workbench ? '等待' : '忙碌')
       : actor.offline ? '离线' : actor.error ? '出错' : '空闲';
-    actor.detail.textContent = actor.statusLabel;
+    actor.detail.textContent = ''; actor.detail.hidden = true;
     actor.label.title = actor.workbench ? actor.task : current?.task || job?.task || actor.task || actor.statusLabel;
-    actor.label.setAttribute('aria-label', roles[key].name + ' · ' + actor.statusLabel);
+    actor.label.setAttribute('aria-label', roles[key].name);
     actor.label.classList.toggle('busy', actor.active);
     actor.label.classList.toggle('error', actor.error);
-    actor.label.classList.toggle('offline', actor.offline);
+    actor.label.classList.remove('offline');
   }
   delivered.visible = Boolean(state.report || (!changed && delivered.visible));
   refreshInspector();
   updateOfficeHours();
   byId('officeTask').textContent = state.deskActivity ? '工作台单聊' : state.office.task || state.conv.title || '等待下一个好点子';
   const active = Object.values(actors).filter(a => a.active).map(a => roles[a.key].name + ' · ' + a.task);
-  byId('ofPhase').textContent = active.length ? active.join('　/　') : state.phase === '空闲' ? '全员空闲' : state.phase;
+  byId('ofPhase').textContent = active.length ? active.join('　/　') : state.phase === '空闲' ? '' : state.phase;
   byId('ofPhase').title = byId('ofPhase').textContent;
   byId('ofDot').textContent = state.running || state.deskActivity ? '●' : '';
   if (state.abort && !state.deskActivity && !previousAbort) resetMotion(false, true);

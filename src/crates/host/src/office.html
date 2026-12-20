@@ -5,7 +5,7 @@
 <style>
 *{box-sizing:border-box} body{margin:0;font:14px/1.55 -apple-system,"PingFang SC",sans-serif;background:#ede8dd}
 button{border:0;border-radius:7px;cursor:pointer;font:inherit}
-#layout{display:grid;grid-template-columns:1fr clamp(270px,32%,372px);height:100vh}
+#layout{display:grid;grid-template-columns:1fr clamp(400px,44%,580px);height:100vh}
 #officeView{display:flex;flex-direction:column;min-height:0;min-width:0}
 #officeWorkspace{flex:1;min-height:0;display:flex}
 #feed{position:relative;overflow-y:auto;padding:18px 16px 24px;color:#e8ecf4;
@@ -87,13 +87,24 @@ button{border:0;border-radius:7px;cursor:pointer;font:inherit}
 #legend{display:flex;gap:14px;font-size:10.5px;color:#7c859c;margin:2px 0 12px}
 #legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 @media(prefers-reduced-motion:reduce){#feed *{animation:none!important;transition:none!important}}
+#detail{position:absolute;inset:0;z-index:5;overflow-y:auto;padding:18px 16px 24px;
+ background:linear-gradient(180deg,#171a2b,#0d0f17)}
+#detail[hidden]{display:none}
+#detailBack{background:#ffffff14;color:#e8ecf4;border:1px solid #ffffff2a;border-radius:999px;padding:6px 14px;font-size:12px;margin-bottom:14px}
+#detailBack:hover{background:#ffffff24}
+#detail h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#detail .dmeta{color:#9aa3b8;font-size:11.5px;margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#detailBody{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.7;color:#dbe4f5;
+ background:#00000038;border:1px solid #ffffff14;border-radius:12px;padding:13px 14px}
+.event{display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}
+#flowbar{cursor:pointer}
 /* Jarvis particle core (original canvas animation, state-driven) */
 #jarvisCoreCard{position:relative;border-radius:18px;padding:12px 12px 9px;margin:0 0 14px;overflow:hidden;
  background:radial-gradient(90% 120% at 50% 0%,#3a2410 0%,#17110a 55%,#0d0f17 100%);
  border:1px solid #ffb35c33;box-shadow:0 18px 40px #00000055,inset 0 1px 0 #ffffff1a}
 #jarvisCoreCard .cap{font-size:10px;letter-spacing:2px;color:#d8b98a;display:flex;justify-content:space-between;align-items:center}
 #jarvisCoreState{letter-spacing:1px;color:#ffd9a0;font-weight:700}
-#jarvisCore{display:block;width:100%;height:150px}
+#jarvisCore{display:block;width:100%;height:190px}
 @media(max-width:1100px){#jarvisCore{height:118px}}
 @media(prefers-reduced-motion:reduce){#jarvisCoreCard *{animation:none!important}}
 
@@ -105,7 +116,7 @@ button.panel-toggle{display:inline-grid;place-items:center;padding:0;width:32px;
 button.panel-toggle:hover{background:#8882}
 #officeViews #workflowToggle{margin-left:auto;padding:0}
 #officeView{flex:1;display:flex;flex-direction:column;min-height:0}
-.agent-label.offline,.cfg-local.offline{opacity:.55;filter:grayscale(1)}
+
 .ofhead{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim);flex-wrap:wrap}
 .ofhead b{color:var(--txt);font-size:13px}
 .ofhead .lg{display:inline-flex;align-items:center;gap:6px}
@@ -134,7 +145,7 @@ button.panel-toggle:hover{background:#8882}
 .agent-label .agent-lamp{width:5px;height:5px;flex:none;border-radius:50%;background:#669574}
 .agent-label.busy{background:#fff7d0aa}
 .agent-label.busy .agent-lamp{background:#bc720e}
-.agent-label.error .agent-lamp,.agent-label.offline .agent-lamp{background:#a85649}
+.agent-label.error .agent-lamp{background:#a85649}
 .office-bottom{display:flex;align-items:center;gap:8px;font-size:11px;padding:14px 30px 20px;color:#626f61;border-top:1px solid #dcdccf}
 #ofPhase{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#officeConnection{flex-shrink:0;margin-left:auto;color:#929a8a;font-size:10px}.live-light{width:6px;height:6px;border-radius:50%;background:#7b957c}
 #officeError{position:absolute;inset:30%;padding:20px;background:#fff8eb;border-radius:12px;font-size:14px}
@@ -163,7 +174,7 @@ button.panel-toggle:hover{background:#8882}
 
 /* Embedded in the app's right pane (~750px): compact chrome, feed stays right. */
 @media(max-width:1100px){
- #layout{grid-template-columns:1fr 248px;grid-template-rows:none}
+ #layout{grid-template-columns:1fr clamp(320px,46%,440px);grid-template-rows:none}
  #feed{border-left:1px solid #ffffff14;border-top:0;padding:12px 10px}
  .ofhead{padding:10px 14px 2px}.ofhead h2{font-size:17px;margin:0}
  .office-eyebrow,#officeTask,.office-time small,#skyTxt{display:none}
@@ -212,7 +223,7 @@ button.panel-toggle:hover{background:#8882}
 <div id="stats" hidden><div><b id="stAll">0</b><span>总传递</span></div><div class="ok"><b id="stOk">0</b><span>已送达</span></div><div class="fail"><b id="stFail">0</b><span>失败</span></div></div>
 <div id="flowbar" hidden></div>
 <div id="legend"><span><i style="background:#818cf8"></i>传递链</span><span><i style="background:#34d399"></i>已送达</span><span><i style="background:#fb7185"></i>失败停半路</span></div>
-<div id="events"><p>还没有互发记录。</p></div></aside>
+<div id="events"><p>还没有互发记录。</p></div><section id="detail" hidden><button id="detailBack" type="button">← 返回传递链</button><h3 id="detailRoute"></h3><div class="dmeta" id="detailMeta"></div><div id="detailBody"></div></section></aside>
 </div>
 <script>
 const token=new URLSearchParams(location.search).get("t")||"";
@@ -220,7 +231,9 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const NAMES={muse:["Jarvis","J","#7c3aed"],codex:["Codex","C","#0ea5e9"],workbuddy:["WorkBuddy","W","#16a34a"],
  antigravity:["Antigravity","A","#f59e0b"],deepseek:["DeepSeek","D","#2563eb"],claude:["Claude","Cl","#ea580c"],doubao:["豆包","豆","#db2777"]};
 const FAILED=/未送达|没收到|没有送到|reconnect|delivery failed|timed out/i;
-const st=ev=>FAILED.test(ev.text)?["fail","✕ 失败"]:["ok","✓ 已送达"];
+const st=ev=>{if(["refused","expired","cancelled","held"].includes(ev.state))return["fail","✕ 失败"];
+ if(ev.state==="queued")return["ok","◐ 已排队"];
+ return FAILED.test(ev.text)?["fail","✕ 失败"]:["ok","✓ 已送达"];};
 /* ---- Jarvis particle core: original canvas animation, driven by real
    office data (Jarvis session state + latest handoff). No external assets.
    Modes: idle / think / speak / send / recv / error / celebrate / sleep.
@@ -305,12 +318,21 @@ const Core=(()=>{
  }else requestAnimationFrame(frame);
  return{setBase,play};
 })();
-let lastKey="";
+let lastKey="",allEvs=[];
+const nm0=x=>NAMES[x]||[x||"?","?","#64748b"];
+function showDetail(ev){if(!ev)return;const[fn,fi,fc]=nm0(ev.from),[tn,ti,tc]=nm0(ev.to||"muse"),[cls,label]=st(ev);
+ document.getElementById("detailRoute").innerHTML=`<span class="mini" style="background:linear-gradient(145deg,${fc},${fc}99);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800">${esc(fi)}</span>${esc(fn)}<span class="arr">─✉→</span><span class="mini" style="background:linear-gradient(145deg,${tc},${tc}99);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800">${esc(ti)}</span>${esc(tn)}`;
+ document.getElementById("detailMeta").innerHTML=`<span class="chip ${cls}">${label}</span><span>${ev.at?new Date(ev.at).toLocaleString("zh-CN",{hour12:false}):""}</span>${ev.id?`<span>${esc(ev.id)}</span>`:""}`;
+ document.getElementById("detailBody").textContent=ev.text||"";
+ document.getElementById("detail").hidden=false;}
+document.getElementById("detailBack").onclick=()=>{document.getElementById("detail").hidden=true;};
+document.getElementById("events").addEventListener("click",e=>{const b=e.target.closest("[data-ev]");if(b)showDetail(allEvs[+b.dataset.ev]);});
+document.getElementById("flowbar").addEventListener("click",()=>showDetail(allEvs[allEvs.length-1]));
 async function loadFeed(){
  try{const r=await fetch("/api/office?t="+encodeURIComponent(token));const d=await r.json();const evs=d.events||[];
   const mine=(d.sessions||[]).filter(x=>x.source==="muse");
   Core.setBase(!mine.length?"sleep":mine.some(x=>x.state==="running")?"think":mine.some(x=>x.state==="waiting")?"speak":"idle");
-  const key=evs.length+"|"+(evs.length?evs[evs.length-1].at+evs[evs.length-1].text:"");
+  allEvs=evs;const key=evs.length+"|"+(evs.length?(evs[evs.length-1].id||"")+evs[evs.length-1].at:"");
   if(key===lastKey)return; const fresh=lastKey!==""; lastKey=key;
   if(fresh&&evs.length){const e=evs[evs.length-1];
    if(st(e)[0]==="fail")Core.play("error",2600);
@@ -322,7 +344,7 @@ async function loadFeed(){
   const nm=x=>NAMES[x]||[x||"?","?","#64748b"];
   document.getElementById("events").innerHTML=evs.slice().reverse().map((ev,i)=>{
    const[fn,fi,fc]=nm(ev.from),[tn,ti,tc]=nm(ev.to||"muse"),[cls,label]=st(ev);
-   return `<div class="event ${cls}${i===0?" newest":""}${fresh&&i===0?" fresh":""}"><div class="route"><span class="mini" style="background:linear-gradient(145deg,${fc},${fc}99)">${esc(fi)}</span>${esc(fn)}<span class="arr">─✉→</span><span class="mini" style="background:linear-gradient(145deg,${tc},${tc}99)">${esc(ti)}</span>${esc(tn)}<span class="chip ${cls}">${label}</span><time>${ev.at?new Date(ev.at).toLocaleTimeString("zh-CN",{hour12:false}):""}</time></div><p>${esc(ev.text)}</p></div>`}).join("")||"<p>还没有互发记录。</p>";
+   return `<button type="button" class="event ${cls}${i===0?" newest":""}${fresh&&i===0?" fresh":""}" data-ev="${evs.length-1-i}"><div class="route"><span class="mini" style="background:linear-gradient(145deg,${fc},${fc}99)">${esc(fi)}</span>${esc(fn)}<span class="arr">─✉→</span><span class="mini" style="background:linear-gradient(145deg,${tc},${tc}99)">${esc(ti)}</span>${esc(tn)}<span class="chip ${cls}">${label}</span><time>${ev.at?new Date(ev.at).toLocaleTimeString("zh-CN",{hour12:false}):""}</time></div><p>${esc(ev.text)}</p></button>`}).join("")||"<p>还没有互发记录。</p>";
   const ev=evs[evs.length-1],bar=document.getElementById("flowbar");
   if(ev){const[fn,fi,fc]=nm(ev.from),[tn,ti,tc]=nm(ev.to||"muse"),[cls,label]=st(ev);
    bar.hidden=false;bar.className=(cls==="fail"?"failed":"")+(fresh?" fresh":"");
