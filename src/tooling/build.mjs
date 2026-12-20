@@ -13,6 +13,8 @@ const help = `Usage: pnpm run build:platform -- [options]
   --component desktop|engine        Component to compile (default: desktop)
   --debug / --release                Profile (default: release; last flag wins)
   --bundle                          Let Tauri produce host-platform bundles
+  --target <triple>                 Rust target triple (e.g. aarch64-apple-darwin
+                                    cross-compiled from an Intel macOS host)
   --print-plan                      Print commands without starting build tools
   --help                            Show this help
 
@@ -25,13 +27,14 @@ export function parseOptions(args, host = process.platform) {
     component: "desktop",
     debug: false,
     bundle: false,
+    target: undefined,
     printPlan: false,
     help: false,
   };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--") continue;
-    if (arg === "--platform" || arg === "--component") {
+    if (arg === "--platform" || arg === "--component" || arg === "--target") {
       const value = args[++i];
       if (!value || value.startsWith("--"))
         throw new Error(`${arg} requires a value.`);
@@ -80,6 +83,7 @@ export function buildPlan(options, env = process.env, host = process.platform) {
   } else {
     command = "pnpm";
     args = ["--filter", "@agent-hud/desktop", "exec", "tauri", "build"];
+    if (options.target) args.push("--target", options.target);
     if (!options.bundle) args.push("--no-bundle");
     if (options.debug) args.push("--debug");
   }
@@ -99,7 +103,7 @@ export function buildPlan(options, env = process.env, host = process.platform) {
   };
 }
 
-function checkRustHost(platform, env, run) {
+function checkRustHost(platform, env, run, crossTarget) {
   const result = run("rustc", ["-vV"], { cwd: root, encoding: "utf8", env });
   if (result.error)
     throw new Error(
@@ -122,11 +126,24 @@ function checkRustHost(platform, env, run) {
       `Rust compiler host ${target ?? "(unknown)"} does not match ${platform}. Cross-compilation is not supported by this entry point.`,
     );
   const configured = env.CARGO_BUILD_TARGET?.trim();
-  if (configured && configured !== target)
+  if (configured && configured !== target && configured !== crossTarget)
     throw new Error(
       `CARGO_BUILD_TARGET=${configured} differs from the compiler host ${target}. Remove the cross target or build on the matching host; this entry point does not cross-compile.`,
     );
-  return target;
+  if (crossTarget && crossTarget !== target) {
+    // Same-OS cross-arch (Intel host -> arm64 macOS): make sure the std
+    // library for the target is installed; Apple clang links both arches.
+    const added = run("rustup", ["target", "add", crossTarget], {
+      cwd: root,
+      stdio: "inherit",
+      env,
+    });
+    if (added.error || added.status !== 0)
+      throw new Error(
+        `rustup target add ${crossTarget} failed; install that Rust target first.`,
+      );
+  }
+  return crossTarget ?? target;
 }
 
 export function executePlan(plan, run = spawnSync) {
@@ -158,7 +175,12 @@ export function main(args = process.argv.slice(2)) {
       process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
       return 0;
     }
-    const target = checkRustHost(options.platform, process.env, spawnSync);
+    const target = checkRustHost(
+      options.platform,
+      process.env,
+      spawnSync,
+      options.target,
+    );
     process.stdout.write(
       `Building ${options.component} for ${options.platform} (${target}), ${plan.profile}${options.bundle ? ", bundles enabled" : ", executable only"}.\n`,
     );
