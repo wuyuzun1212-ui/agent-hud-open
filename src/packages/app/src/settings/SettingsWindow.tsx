@@ -196,7 +196,11 @@ export function SettingsWindow({
                           key={id}
                           variant="ghost"
                           className={`apple-navigation ${page === id ? "is-selected" : ""}`}
-                          onClick={() => go(id)}
+                          onClick={() =>
+                            id === "workbench"
+                              ? void invoke("open_workbench")
+                              : go(id)
+                          }
                           aria-current={page === id ? "page" : undefined}
                         >
                           <span

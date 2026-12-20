@@ -18,7 +18,7 @@ mod platform_menu;
 #[path = "tray/flat.rs"]
 mod platform_menu;
 mod projection;
-mod web;
+pub(crate) mod web;
 use crate::extension::WebRoute;
 use icon::status_icon;
 pub(crate) use projection::project;

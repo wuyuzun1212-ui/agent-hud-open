@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Download,
   FlaskConical,
+  Globe,
   MessagesSquare,
   Monitor,
   Network,
@@ -139,6 +140,17 @@ const builtInPages = (
     icon: Download,
     color: "#007aff",
     description: t("Agent HUD updates and beta releases."),
+    group: "about",
+  },
+  {
+    // Not a pane: choosing it opens the web workbench in the browser
+    // (SettingsWindow handles the click). It sits under Updates, where
+    // Ethan looks for it, instead of only in the menu bar.
+    id: "workbench",
+    label: t("Open web workbench"),
+    icon: Globe,
+    color: "#5856d6",
+    description: t("Open web workbench"),
     group: "about",
   },
 ];

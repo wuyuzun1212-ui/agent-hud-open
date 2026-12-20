@@ -30,6 +30,13 @@ pub(super) fn title(language: Language, route: WebRoute, state: WebState) -> Str
     format!("{name} · {reason}") // l10n-ignore
 }
 
+/// The Settings sidebar's workbench entry (under Updates) opens the local
+/// page, same as the menu's Local item.
+#[tauri::command]
+pub(crate) fn open_workbench(app: tauri::AppHandle) {
+    open(&app, WebRoute::Local);
+}
+
 /// Opens the page by `route`, off the menu's thread, and Settings beside it
 /// when the product names a page there.
 pub(super) fn open(app: &tauri::AppHandle, route: WebRoute) {
