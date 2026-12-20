@@ -5,7 +5,7 @@
 <style>
 *{box-sizing:border-box} body{margin:0;font:14px/1.55 -apple-system,"PingFang SC",sans-serif;background:#ede8dd}
 button{border:0;border-radius:7px;cursor:pointer;font:inherit}
-#layout{display:grid;grid-template-columns:1fr 372px;height:100vh}
+#layout{display:grid;grid-template-columns:1fr clamp(270px,32%,372px);height:100vh}
 #officeView{display:flex;flex-direction:column;min-height:0;min-width:0}
 #officeWorkspace{flex:1;min-height:0;display:flex}
 #feed{position:relative;overflow-y:auto;padding:18px 16px 24px;color:#e8ecf4;
@@ -150,6 +150,20 @@ button.panel-toggle:hover{background:#8882}
 @media(max-width:800px){#officeViews{padding-inline:18px}#officeViews button{padding-inline:8px}}
 .desk-view button,#officeListen{background:#425c4d;color:#fff}
 #officeReply{white-space:normal;font-size:12px;line-height:1.55}
+
+/* Embedded in the app's right pane (~750px): compact chrome, feed stays right. */
+@media(max-width:1100px){
+ #layout{grid-template-columns:1fr 248px;grid-template-rows:none}
+ #feed{border-left:1px solid #ffffff14;border-top:0;padding:12px 10px}
+ .ofhead{padding:10px 14px 2px}.ofhead h2{font-size:17px;margin:0}
+ .office-eyebrow,#officeTask,.office-time small,#skyTxt{display:none}
+ .office-time{flex-direction:row;align-items:center;gap:6px;padding:0}
+ .office-time b{font-size:16px!important}
+ #floorViews{padding:4px 14px 5px}#officeViews{padding:0 14px 6px;flex-wrap:nowrap;overflow-x:auto}
+ #officeViews button,#floorViews button{white-space:nowrap;padding:4px 8px;font-size:11px}
+ .office-bottom{padding:7px 14px}
+ #stats div{padding:5px 4px}#stats b{font-size:14px}
+}
 </style></head><body>
 <div id="layout">
 <div id="officeView" >
@@ -184,7 +198,7 @@ button.panel-toggle:hover{background:#8882}
       </div>
     <div class="office-bottom"><span class="live-light"></span><span id="ofDot"></span><button id="navChat" hidden></button><span id="ofPhase">等待任务</span><span id="officeConnection">连接中</span></div>
   </div>
-<aside id="feed"><h2>交流流程 <span class="live"><i></i>LIVE</span></h2><div class="sub">谁给谁传了啥 · 传没传成 · <a id="wb" href="#">打开工作台 →</a></div>
+<aside id="feed"><h2>交流流程 <span class="live"><i></i>LIVE</span></h2><div class="sub">谁给谁传了啥 · 传没传成</div>
 <div id="stats" hidden><div><b id="stAll">0</b><span>总传递</span></div><div class="ok"><b id="stOk">0</b><span>已送达</span></div><div class="fail"><b id="stFail">0</b><span>失败</span></div></div>
 <div id="flowbar" hidden></div>
 <div id="legend"><span><i style="background:#818cf8"></i>传递链</span><span><i style="background:#34d399"></i>已送达</span><span><i style="background:#fb7185"></i>失败停半路</span></div>
@@ -192,7 +206,6 @@ button.panel-toggle:hover{background:#8882}
 </div>
 <script>
 const token=new URLSearchParams(location.search).get("t")||"";
-document.getElementById("wb").href="/?t="+encodeURIComponent(token);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const NAMES={muse:["Jarvis","J","#7c3aed"],codex:["Codex","C","#0ea5e9"],workbuddy:["WorkBuddy","W","#16a34a"],
  antigravity:["Antigravity","A","#f59e0b"],deepseek:["DeepSeek","D","#2563eb"],claude:["Claude","Cl","#ea580c"],doubao:["豆包","豆","#db2777"]};

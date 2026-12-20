@@ -2775,7 +2775,7 @@ function lighting(now) {
 }
 
 const viewpoints = {
-  overview: { x: 3.1, z: -1.8, height: 11.8, width: 17.3 },
+  overview: { x: 1.6, z: -1.8, height: 10.1, width: 17.3 },
   lift2: { x:.8, z:6.12, height:3.9, width:5.2 },
   lift3: { x:.8, z:6.25, height:4.6, width:6.1 },
   lobby: { x:-13.12,z:3.35,height:4.55,width:5.4 },
@@ -3000,7 +3000,7 @@ function frame(now) {
   const z=subject ? subject.inLift ? bays[level].car[1] : subject.root.position.z : view.z;
   viewX=lerp(viewX,x,motion);
   viewZ=lerp(viewZ,z,motion);
-  viewHalfHeight=lerp(viewHalfHeight,Math.max(view.height,view.width/Math.max(.05,aspect)),motion);
+  viewHalfHeight=lerp(viewHalfHeight,Math.max(view.height,Math.min(view.width/Math.max(.05,aspect),view.height*1.35)),motion); // cap: narrow embedded pane crops side rooms instead of shrinking everyone
   const halfHeight = viewHalfHeight / manualZoom;
   camera.left = -halfHeight * aspect;
   camera.right = halfHeight * aspect;
@@ -3046,3 +3046,8 @@ byId('ofc').addEventListener('webglcontextlost', event => {
 });
 selectOfficeView('overview',2);
 lighting(Date.now()); resize();
+// Standalone HUD page: nobody dispatches the original app's
+// 'office-visibility' event, so start the render loop ourselves —
+// without this the canvas stays blank and labels stack at 0,0.
+lastFrame = performance.now();
+requestFrame();

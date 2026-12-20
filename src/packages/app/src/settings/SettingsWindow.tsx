@@ -57,6 +57,49 @@ const MOVED: Record<string, string> = {
   quota: "agents",
 };
 
+/** Ethan's AI office, embedded in this window's right side: the local
+ * office page (3D scene + handoff flow) in a frame, never the browser.
+ * The host hands over the loopback URL with its per-launch token. */
+function OfficePane() {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    invoke<string>("office_url")
+      .then((value) => {
+        if (live) setUrl(value);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (url) {
+    return (
+      <iframe
+        src={url}
+        title="AI office"
+        style={{
+          flex: 1,
+          minHeight: 0,
+          width: "100%",
+          border: 0,
+          display: "block",
+          background: "#ede8dd",
+        }}
+      />
+    );
+  }
+  return (
+    <LoadingState
+      label={failed ? "办公室还没启动，稍后再点一次" : "正在打开办公室…"}
+      failed={failed}
+    />
+  );
+}
+
 /** The Settings window: the sidebar of pages, and the chosen page's header
  * and pane. */
 export function SettingsWindow({
@@ -196,13 +239,7 @@ export function SettingsWindow({
                           key={id}
                           variant="ghost"
                           className={`apple-navigation ${page === id ? "is-selected" : ""}`}
-                          onClick={() =>
-                            id === "workbench"
-                              ? void invoke("open_workbench")
-                              : id === "office"
-                                ? void invoke("open_office")
-                                : go(id)
-                          }
+                          onClick={() => go(id)}
                           aria-current={page === id ? "page" : undefined}
                         >
                           <span
@@ -233,6 +270,10 @@ export function SettingsWindow({
             </div>
           </aside>
           <main className="apple-content">
+            {page === "office" ? (
+              <OfficePane key={visit} />
+            ) : (
+              <>
             <div className="settings-header" data-tauri-drag-region="deep">
               <div className="settings-column">
                 <h1>{currentPage?.label}</h1>
@@ -329,6 +370,8 @@ export function SettingsWindow({
                 )}
               </div>
             </div>
+              </>
+            )}
           </main>
           <GuideLayer
             snapshot={snapshot}

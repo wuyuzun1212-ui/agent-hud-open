@@ -30,27 +30,26 @@ pub(super) fn title(language: Language, route: WebRoute, state: WebState) -> Str
     format!("{name} · {reason}") // l10n-ignore
 }
 
-/// The Settings sidebar's workbench entry (under Updates) opens the local
-/// page, same as the menu's Local item.
+/// The AI office pane embedded in the Settings window's right side asks
+/// for the local office page URL (loopback + per-launch token) to frame.
+/// No browser opens; there is no web workbench entry anymore.
 #[tauri::command]
-pub(crate) fn open_workbench(app: tauri::AppHandle) {
-    open(&app, WebRoute::Local);
-}
-
-/// The Settings sidebar's AI office entry, right under the workbench one:
-/// the product extension serves the office page on the same local server.
-#[tauri::command]
-pub(crate) fn open_office(app: tauri::AppHandle) {
+pub(crate) async fn office_url(app: tauri::AppHandle) -> Result<String, String> {
     use tauri::Manager;
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let Some(product) = app.state::<Service>().extension.clone() else {
-            return;
-        };
-        if let Err(error) = product.request("open_office", serde_json::json!({})) {
-            eprintln!("Agent HUD AI office: {error}");
-        }
-    });
+    let product = app
+        .state::<Service>()
+        .extension
+        .clone()
+        .ok_or("The office is not running yet")?;
+    let value = tauri::async_runtime::spawn_blocking(move || {
+        product.request("office_url", serde_json::json!({}))
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    value
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| "The office did not return a URL".to_owned())
 }
 
 /// Opens the page by `route`, off the menu's thread, and Settings beside it

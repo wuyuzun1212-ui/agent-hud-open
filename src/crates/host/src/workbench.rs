@@ -11,7 +11,7 @@
 //! Loopback only, and every API call needs the per-launch token the menu
 //! item puts in the URL, so other local pages cannot read transcripts
 //! through it.
-use crate::extension::{HostContext, ProductExtension, WebRoute, WebState};
+use crate::extension::{HostContext, ProductExtension, WebRoute};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -43,7 +43,6 @@ impl Workbench {
         Self::default()
     }
 
-    fn url(&self) -> Option<String> { self.url_path("/") }
     fn url_path(&self, path: &str) -> Option<String> {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state
@@ -73,27 +72,24 @@ impl ProductExtension for Workbench {
             .name("agenthud-workbench".into())
             .spawn(move || serve(listener, token, snapshot, query))
             .map_err(|error| error.to_string())?;
-        (host.web_routes)(vec![(WebRoute::Local, WebState::Ready)]);
+        // No web workbench entry anywhere (Ethan removed it): the server
+        // only feeds the AI office pane embedded in the app.
+        (host.web_routes)(vec![]);
         Ok(())
     }
 
     fn request(&self, method: &str, _params: Value) -> Result<Value, String> {
-        // The Settings sidebar's AI office entry (under the workbench one).
-        if method == "open_office" {
-            let url = self.url_path("/office").ok_or("The workbench is not running yet")?;
-            open_browser(&url)?;
-            return Ok(json!({}));
+        // The AI office pane embedded in the Settings window frames this
+        // URL; nothing opens in the browser anymore.
+        if method == "office_url" {
+            let url = self.url_path("/office").ok_or("The office is not running yet")?;
+            return Ok(json!(url));
         }
-        Err("The Muse workbench has no settings requests".into())
+        Err("The Muse office has no other settings requests".into())
     }
 
-    fn open_web(&self, route: WebRoute) -> Result<Option<String>, String> {
-        if route != WebRoute::Local {
-            return Err("Only the local route is served by the Muse build".into());
-        }
-        let url = self.url().ok_or("The workbench is not running yet")?;
-        open_browser(&url)?;
-        Ok(None)
+    fn open_web(&self, _route: WebRoute) -> Result<Option<String>, String> {
+        Err("No web workbench here; the AI office lives in the app".into())
     }
 
     fn stop(&self) {}
@@ -102,31 +98,6 @@ impl ProductExtension for Workbench {
 fn bind() -> Result<TcpListener, String> {
     TcpListener::bind(("127.0.0.1", PORT))
         .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))
-        .map_err(|error| error.to_string())
-}
-
-fn open_browser(url: &str) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    let mut command = {
-        let mut command = std::process::Command::new("open");
-        command.arg(url);
-        command
-    };
-    #[cfg(target_os = "windows")]
-    let mut command = {
-        let mut command = std::process::Command::new("cmd");
-        command.args(["/C", "start", "", url]);
-        command
-    };
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let mut command = {
-        let mut command = std::process::Command::new("xdg-open");
-        command.arg(url);
-        command
-    };
-    command
-        .spawn()
-        .map(|_| ())
         .map_err(|error| error.to_string())
 }
 

@@ -7,7 +7,6 @@ import {
   Download,
   Building2,
   FlaskConical,
-  Globe,
   MessagesSquare,
   Monitor,
   Network,
@@ -144,20 +143,10 @@ const builtInPages = (
     group: "about",
   },
   {
-    // Not a pane: choosing it opens the web workbench in the browser
-    // (SettingsWindow handles the click). It sits under Updates, where
-    // Ethan looks for it, instead of only in the menu bar.
-    id: "workbench",
-    label: t("Open web workbench"),
-    icon: Globe,
-    color: "#5856d6",
-    description: t("Open the session timeline in your browser."),
-    group: "about",
-  },
-  {
     // Ethan's AI group-chat office, revived inside HUD: every connected
     // agent has a desk, and agent-to-agent messages walk the sender over.
-    // Sits right under the workbench entry, where he asked for it.
+    // A real pane on the right of this window (SettingsWindow embeds the
+    // local office page) — no browser, no web workbench entry.
     id: "office",
     label: t("AI office"),
     icon: Building2,
