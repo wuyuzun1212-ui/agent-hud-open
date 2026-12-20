@@ -87,6 +87,16 @@ button{border:0;border-radius:7px;cursor:pointer;font:inherit}
 #legend{display:flex;gap:14px;font-size:10.5px;color:#7c859c;margin:2px 0 12px}
 #legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 @media(prefers-reduced-motion:reduce){#feed *{animation:none!important;transition:none!important}}
+/* Jarvis particle core (original canvas animation, state-driven) */
+#jarvisCoreCard{position:relative;border-radius:18px;padding:12px 12px 9px;margin:0 0 14px;overflow:hidden;
+ background:radial-gradient(90% 120% at 50% 0%,#3a2410 0%,#17110a 55%,#0d0f17 100%);
+ border:1px solid #ffb35c33;box-shadow:0 18px 40px #00000055,inset 0 1px 0 #ffffff1a}
+#jarvisCoreCard .cap{font-size:10px;letter-spacing:2px;color:#d8b98a;display:flex;justify-content:space-between;align-items:center}
+#jarvisCoreState{letter-spacing:1px;color:#ffd9a0;font-weight:700}
+#jarvisCore{display:block;width:100%;height:150px}
+@media(max-width:1100px){#jarvisCore{height:118px}}
+@media(prefers-reduced-motion:reduce){#jarvisCoreCard *{animation:none!important}}
+
 @media(max-width:860px){#layout{grid-template-columns:1fr;grid-template-rows:1fr 240px}#feed{border-left:0;border-top:1px solid #d9d9c8}}
 .panel-icon{display:block;width:17px;height:15px;border:1.5px solid currentColor;border-radius:4px;position:relative}
 .panel-icon::before{content:"";position:absolute;inset:0 auto 0 4px;border-left:1.5px solid currentColor}
@@ -198,6 +208,7 @@ button.panel-toggle:hover{background:#8882}
     <div class="office-bottom"><span class="live-light"></span><span id="ofDot"></span><button id="navChat" hidden></button><span id="ofPhase">等待任务</span><span id="officeConnection">连接中</span></div>
   </div>
 <aside id="feed"><h2>交流流程 <span class="live"><i></i>LIVE</span></h2><div class="sub">谁给谁传了啥 · 传没传成</div>
+<div id="jarvisCoreCard"><div class="cap"><span>JARVIS CORE</span><span id="jarvisCoreState">待机</span></div><canvas id="jarvisCore" aria-label="Jarvis 核心状态动画"></canvas></div>
 <div id="stats" hidden><div><b id="stAll">0</b><span>总传递</span></div><div class="ok"><b id="stOk">0</b><span>已送达</span></div><div class="fail"><b id="stFail">0</b><span>失败</span></div></div>
 <div id="flowbar" hidden></div>
 <div id="legend"><span><i style="background:#818cf8"></i>传递链</span><span><i style="background:#34d399"></i>已送达</span><span><i style="background:#fb7185"></i>失败停半路</span></div>
@@ -210,11 +221,101 @@ const NAMES={muse:["Jarvis","J","#7c3aed"],codex:["Codex","C","#0ea5e9"],workbud
  antigravity:["Antigravity","A","#f59e0b"],deepseek:["DeepSeek","D","#2563eb"],claude:["Claude","Cl","#ea580c"],doubao:["豆包","豆","#db2777"]};
 const FAILED=/未送达|没收到|没有送到|reconnect|delivery failed|timed out/i;
 const st=ev=>FAILED.test(ev.text)?["fail","✕ 失败"]:["ok","✓ 已送达"];
+/* ---- Jarvis particle core: original canvas animation, driven by real
+   office data (Jarvis session state + latest handoff). No external assets.
+   Modes: idle / think / speak / send / recv / error / celebrate / sleep.
+   Transient modes (send/recv/error/celebrate) play briefly, then fall back
+   to the base mode derived from Jarvis's session state. ---- */
+const Core=(()=>{
+ const cv=document.getElementById("jarvisCore"),lab=document.getElementById("jarvisCoreState");
+ if(!cv)return{setBase(){},play(){}};
+ const ctx=cv.getContext("2d");
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const LABEL={idle:"待机",think:"思考中",speak:"说话中",send:"发送中 →",recv:"收到消息",error:"传递失败",celebrate:"已送达 ✓",sleep:"休眠"};
+ // mode params: spin speed, ring radius breathe, brightness, red mix, scale
+ const P={idle:[.006,3,.85,0,1],think:[.024,6,1.15,0,1.04],speak:[.014,8,1,0,1.02],
+  send:[.018,5,1.2,0,1.03],recv:[.02,7,1.25,0,1.05],error:[.01,4,1,1,.97],
+  celebrate:[.016,9,1.45,0,1.1],sleep:[.0016,1,.32,0,.78]};
+ let base="idle",mode="idle",modeUntil=0,queue=[];
+ let cur=P.idle.slice(),t=0,last=performance.now(),burst=[],stream=[],rings=[];
+ const N=1700,pts=[];
+ for(let i=0;i<N;i++)pts.push({u:Math.random()*6.283,v:Math.random()*6.283,s:Math.random()});
+ function resize(){const d=Math.min(devicePixelRatio||1,1.5),r=cv.getBoundingClientRect();
+  cv.width=Math.max(200,r.width*d);cv.height=Math.max(90,r.height*d);}
+ resize();addEventListener("resize",resize);
+ function setMode(m){mode=m;if(lab)lab.textContent=LABEL[m]||m;
+  if(m==="celebrate"){for(let i=0;i<130;i++){const a=Math.random()*6.283,sp=.6+Math.random()*2.4;
+    burst.push({x:0,y:0,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*.62,life:1});}
+   rings.push({r:30,a:.9});rings.push({r:12,a:.7});}
+  if(m==="send"||m==="recv"){for(let i=0;i<90;i++)stream.push({p:Math.random(),lane:(Math.random()-.5)*46,s:.5+Math.random()});}}
+ function play(m,ms){queue.push([m,ms||1800]);}
+ function setBase(m){base=m;if(!queue.length&&performance.now()>=modeUntil)setMode(m);}
+ function frame(now){
+  requestAnimationFrame(frame);
+  if(document.hidden)return;
+  const dt=Math.min(50,now-last);last=now;
+  if(now>=modeUntil){if(queue.length){const[m,ms]=queue.shift();setMode(m);modeUntil=now+ms;}
+   else if(mode!==base)setMode(base);}
+  const tgt=P[mode]||P.idle;
+  for(let i=0;i<cur.length;i++)cur[i]+=(tgt[i]-cur[i])*.045; // smooth transitions
+  t+=cur[0]*(dt/16.7);
+  const W=cv.width,H=cv.height,cx=W/2,cy=H/2,unit=Math.min(W,H)/300;
+  const R=104*unit*cur[4],r=(36+Math.sin(t*2.2)*cur[1])*unit*cur[4];
+  const shake=mode==="error"?(Math.random()-.5)*5*unit:0;
+  ctx.fillStyle="rgba(10,8,6,0.34)";ctx.fillRect(0,0,W,H);
+  const tilt=.92+Math.sin(t*.7)*.08,proj=[];
+  for(const p of pts){const u=p.u+t,v=p.v+t*1.7;
+   const px=(R+r*Math.cos(v))*Math.cos(u),py=(R+r*Math.cos(v))*Math.sin(u),pz=r*Math.sin(v);
+   const y2=py*Math.cos(tilt)-pz*Math.sin(tilt),z2=py*Math.sin(tilt)+pz*Math.cos(tilt);
+   const sc=520/(520+z2/unit);proj.push({x:cx+shake+px*sc,y:cy+y2*sc,z:z2,s:p.s});}
+  proj.sort((a,b)=>a.z-b.z);
+  const red=cur[3],bright=cur[2];
+  for(const p of proj){const a=Math.min(1,(.22+.78*((p.z+r)/(2*r)))*bright);
+   const warm=p.s>.82;
+   const cr=warm?255:255,cg=Math.round((warm?214:140+70*a)*(1-red)+70*red),
+         cb=Math.round((warm?150:50)*(1-red)+60*red);
+   ctx.fillStyle=`rgba(${cr},${cg},${cb},${a})`;
+   ctx.beginPath();ctx.arc(p.x,p.y,(warm?2:1.35)*unit*(0.7+a*.7),0,7);ctx.fill();}
+  // orbit rings
+  ctx.lineWidth=Math.max(1,unit);
+  for(let k=0;k<3;k++){ctx.strokeStyle=`rgba(255,${Math.round(174-90*red)},92,${.34*bright})`;
+   ctx.beginPath();ctx.ellipse(cx+shake,cy,R+(26+k*15)*unit,(R+(26+k*15)*unit)*.34,
+    -.32+k*.22,t*.6+k,t*.6+k+4.2);ctx.stroke();}
+  // expanding celebration rings
+  rings=rings.filter(g=>g.a>.02);
+  for(const g of rings){g.r+=2.6*unit;g.a*=.94;
+   ctx.strokeStyle=`rgba(255,205,120,${g.a})`;ctx.beginPath();
+   ctx.ellipse(cx,cy,g.r,g.r*.42,-.2,0,7);ctx.stroke();}
+  // burst particles (celebrate)
+  burst=burst.filter(b=>b.life>.02);
+  for(const b of burst){b.x+=b.vx*unit*2;b.y+=b.vy*unit*2;b.vy+=.012;b.life*=.955;
+   ctx.fillStyle=`rgba(255,220,150,${b.life})`;ctx.beginPath();
+   ctx.arc(cx+b.x,cy+b.y,1.8*unit,0,7);ctx.fill();}
+  // message stream: send = core -> right edge, recv = right edge -> core swirl
+  if(mode==="send"||mode==="recv"){
+   for(const s of stream){s.p+=.011*s.s*(dt/16.7);if(s.p>1)s.p-=1;
+    const q=mode==="send"?s.p:1-s.p;
+    const x=cx+(W/2-14)*q,y=cy+s.lane*unit*Math.sin(q*Math.PI)+(mode==="recv"?Math.sin(q*9+t*4)*10*unit*(1-q):0);
+    ctx.fillStyle=`rgba(255,190,100,${.25+.75*Math.sin(q*Math.PI)})`;
+    ctx.beginPath();ctx.arc(x,y,1.9*unit,0,7);ctx.fill();}}
+  else stream=[];
+ }
+ if(reduced){ // one static frame, no motion
+  const keep=mode;mode="idle";last=performance.now()-16;frame(last);mode=keep;
+ }else requestAnimationFrame(frame);
+ return{setBase,play};
+})();
 let lastKey="";
 async function loadFeed(){
  try{const r=await fetch("/api/office?t="+encodeURIComponent(token));const d=await r.json();const evs=d.events||[];
+  const mine=(d.sessions||[]).filter(x=>x.source==="muse");
+  Core.setBase(!mine.length?"sleep":mine.some(x=>x.state==="running")?"think":mine.some(x=>x.state==="waiting")?"speak":"idle");
   const key=evs.length+"|"+(evs.length?evs[evs.length-1].at+evs[evs.length-1].text:"");
   if(key===lastKey)return; const fresh=lastKey!==""; lastKey=key;
+  if(fresh&&evs.length){const e=evs[evs.length-1];
+   if(st(e)[0]==="fail")Core.play("error",2600);
+   else if(e.from==="muse"){Core.play("send",1900);Core.play("celebrate",1600);}
+   else{Core.play("recv",1900);Core.play("celebrate",1600);}}
   const okN=evs.filter(e=>st(e)[0]==="ok").length;
   document.getElementById("stats").hidden=!evs.length;
   stAll.textContent=evs.length;stOk.textContent=okN;stFail.textContent=evs.length-okN;
