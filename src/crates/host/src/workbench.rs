@@ -162,6 +162,18 @@ fn handle(
         .unwrap_or("/")
         .to_owned();
     let (path, params) = split_target(&target);
+    // Static 3D office code (Ethan's AI群聊 office.mjs + three.js): no data,
+    // and module imports cannot carry the token. Every data API below stays
+    // token-gated.
+    if path == "/office-assets/office.mjs" || path == "/office-assets/three.module.js" {
+        let body = if path.ends_with("three.module.js") { THREE_JS } else { OFFICE_JS };
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/javascript; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(response.as_bytes())?;
+        return stream.flush();
+    }
     let authorized = params.iter().any(|(key, value)| key == "t" && value == token);
     let (status, content_type, body) = if !authorized {
         (
@@ -174,6 +186,7 @@ fn handle(
             "/" => ("200 OK", "text/html; charset=utf-8", PAGE.to_owned()),
             "/office" => ("200 OK", "text/html; charset=utf-8", OFFICE_PAGE.to_owned()),
             "/api/office" => json_reply(snapshot().map(|value| office_data(&value))),
+            "/api/office-state" => json_reply(snapshot().map(|value| office_state(&value))),
             "/api/snapshot" => json_reply(snapshot().map(|value| trim_snapshot(&value))),
             "/api/detail" => {
                 let id = params
@@ -254,6 +267,8 @@ fn percent_decode(value: &str) -> String {
 
 const PAGE: &str = include_str!("workbench.html");
 const OFFICE_PAGE: &str = include_str!("office.html");
+const OFFICE_JS: &str = include_str!("office3d.mjs");
+const THREE_JS: &str = include_str!("three.module.js");
 
 /// The AI office: who is at which desk (sessions by source) plus the real
 /// agent-to-agent messages Jarvis received, from the Muse mailbox bridge
@@ -264,6 +279,76 @@ fn office_data(snapshot: &Value) -> Value {
         "generatedAt": snapshot["generatedAt"],
         "sessions": snapshot["sessions"],
         "events": inbox_events(),
+    })
+}
+
+
+/// State in the shape Ethan's AI群聊 3D office (office.mjs) expects:
+/// members at fixed desks, live status from HUD sessions, and real
+/// agent-to-agent handoffs from the Muse inbox — the sender walks over
+/// and hands the file to the receiver in 3D.
+fn office_state(snapshot: &Value) -> Value {
+    // (HUD source, office desk slot, display name, role, colour)
+    const DESKS: [(&str, &str, &str, &str, &str); 7] = [
+        ("muse", "brain", "Jarvis", "ceo", "#7c3aed"),
+        ("codex", "reviewer", "Codex", "reviewer", "#0ea5e9"),
+        ("workbuddy", "writer", "WorkBuddy", "writer", "#16a34a"),
+        ("doubao", "assistant", "豆包", "writer", "#db2777"),
+        ("deepseek", "qwen", "DeepSeek", "local", "#2563eb"),
+        ("claude", "reason", "Claude", "reason", "#ea580c"),
+        ("antigravity", "research", "Antigravity", "research", "#f59e0b"),
+    ];
+    let slot_of = |source: &str| {
+        DESKS.iter().find(|desk| desk.0 == source).map(|desk| desk.1).unwrap_or("brain")
+    };
+    let sessions = snapshot["sessions"].as_array().cloned().unwrap_or_default();
+    let mut members = serde_json::Map::new();
+    let mut any_running = false;
+    for (source, slot, name, role, color) in DESKS {
+        let mine: Vec<&Value> = sessions.iter().filter(|s| s["source"] == source).collect();
+        let state = if mine.iter().any(|s| s["state"] == "running") {
+            "thinking"
+        } else if mine.iter().any(|s| s["state"] == "waiting") {
+            "waiting"
+        } else {
+            "idle"
+        };
+        any_running |= state != "idle";
+        let latest = mine.iter().max_by_key(|s| s["updatedAt"].as_str().unwrap_or_default());
+        members.insert(slot.into(), json!({
+            "name": name, "role": role, "color": color, "status": state,
+            "online": !mine.is_empty(),
+            "channel": if mine.is_empty() { "未接入" } else { "Agent HUD" },
+            "task": latest.and_then(|s| s["title"].as_str()).unwrap_or_default(),
+        }));
+    }
+    let events: Vec<Value> = inbox_events().iter().enumerate().map(|(index, event)| {
+        let at = event["at"].as_i64().unwrap_or_default();
+        json!({
+            "seq": index + 1, "kind": "handoff",
+            "from": slot_of(event["from"].as_str().unwrap_or_default()),
+            "to": slot_of(event["to"].as_str().unwrap_or("muse")),
+            "slot": slot_of(event["from"].as_str().unwrap_or_default()),
+            "label": event["text"], "status": "done",
+            "ts": if at > 0 && at < 10_000_000_000 { at * 1000 } else { at },
+        })
+    }).collect();
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64).unwrap_or_default();
+    json!({
+        "asOf": now_ms,
+        "officeMembers": members.clone(),
+        "members": members,
+        "running": any_running, "abort": false,
+        "phase": if any_running { "干活中" } else { "空闲" },
+        "conv": { "id": "hud-office", "title": "Agent HUD 互发" },
+        "office": {
+            "runId": "hud-office", "events": events,
+            "task": "Agent HUD 实时互发", "ceo": "brain", "reviewer": "reviewer",
+            "workflow": { "steps": [] },
+        },
+        "messages": [], "report": null, "deskActivity": null,
     })
 }
 
@@ -313,6 +398,21 @@ mod tests {
         assert_eq!(event["from"], "codex");
         assert_eq!(event["to"], "muse");
         assert_eq!(event["text"], "HUD闭环收到");
+    }
+
+    #[test]
+    fn office_state_seats_agents_and_maps_handoffs() {
+        let state = office_state(&json!({
+            "sessions": [
+                {"source": "muse", "state": "idle", "title": "Jarvis 主会话", "updatedAt": "2026-12-20T01:00:00Z"},
+                {"source": "codex", "state": "running", "title": "修 HUD", "updatedAt": "2026-12-20T01:01:00Z"},
+            ],
+        }));
+        assert_eq!(state["members"]["brain"]["name"], "Jarvis");
+        assert_eq!(state["members"]["reviewer"]["status"], "thinking");
+        assert_eq!(state["members"]["writer"]["online"], false);
+        assert_eq!(state["running"], true);
+        assert_eq!(state["office"]["ceo"], "brain");
     }
 
     #[test]

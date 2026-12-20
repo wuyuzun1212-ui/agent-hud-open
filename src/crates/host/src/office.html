@@ -1,237 +1,150 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
+<html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI 群聊办公室</title>
+<title>AI 群聊办公室 · 3D</title>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.55 -apple-system,"PingFang SC",sans-serif; background:#0e0f13; color:#e8e8ec; }
-  header { padding:14px 20px; border-bottom:1px solid #26262e; display:flex; gap:12px; align-items:baseline; }
-  header h1 { font-size:16px; margin:0; } header span { color:#8a8a96; font-size:12px; }
-  header a { color:#a78bfa; text-decoration:none; font-size:12px; margin-left:auto; }
-  main { display:grid; grid-template-columns:1fr 320px; height:calc(100vh - 53px); }
-  #office { position:relative; overflow:hidden; background:
-    linear-gradient(180deg,#1a1d2b 0 34%,#23202a 34% 36%,#2b2430 36% 100%); }
-  #office::before { content:""; position:absolute; inset:36% 0 0; background:
-    repeating-linear-gradient(90deg,transparent 0 118px,rgba(255,255,255,.045) 118px 120px),
-    repeating-linear-gradient(0deg,transparent 0 74px,rgba(255,255,255,.035) 74px 76px); }
-  .window { position:absolute; top:5%; width:19%; height:24%; border:3px solid #343a52; border-radius:6px;
-    background:linear-gradient(180deg,#2c3a5e,#1c2745); box-shadow:inset 0 0 40px rgba(120,160,255,.25); }
-  .window::after { content:""; position:absolute; left:50%; top:0; bottom:0; width:3px; background:#343a52; }
-  .plant { position:absolute; font-size:34px; filter:drop-shadow(0 6px 6px rgba(0,0,0,.4)); }
-  .elevator { position:absolute; right:4%; top:6%; width:86px; height:27%; border:3px solid #4a4f68;
-    border-radius:8px 8px 0 0; background:linear-gradient(90deg,#3a3f57 49%,#2c3047 50%,#3a3f57 51%);
-    color:#ffd479; text-align:center; font-size:12px; padding-top:6px; }
-  .floorsign { position:absolute; left:4%; top:6%; color:#cfd4ff; font-size:13px; line-height:1.9;
-    background:rgba(20,22,34,.65); border:1px solid #343a52; border-radius:8px; padding:6px 10px; }
-  .desk { position:absolute; width:190px; transform:translate(-50%,0); text-align:center; }
-  .desk .table { height:54px; margin-top:64px; border-radius:8px 8px 4px 4px; position:relative;
-    background:linear-gradient(180deg,#6b4a35,#4c3423); box-shadow:0 14px 22px rgba(0,0,0,.45); }
-  .desk .table::before { content:""; position:absolute; left:50%; top:-34px; transform:translateX(-50%);
-    width:74px; height:46px; border-radius:5px; background:#10131c; border:2px solid #3a4058;
-    box-shadow:inset 0 0 0 4px #161b2a, inset 0 0 18px rgba(110,160,255,.35); }
-  .desk.running .table::before { box-shadow:inset 0 0 0 4px #14251c, inset 0 0 22px rgba(74,222,128,.55); }
-  .desk .name { margin-top:8px; font-weight:700; }
-  .desk .meta { color:#a7a7b5; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .person { position:absolute; left:50%; top:0; width:52px; height:52px; margin-left:-26px; border-radius:50%;
-    display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:800; color:#fff;
-    border:3px solid rgba(255,255,255,.75); box-shadow:0 8px 18px rgba(0,0,0,.5); z-index:3;
-    transition:transform 1.15s ease-in-out; }
-  .person .dot { position:absolute; right:-2px; bottom:-2px; width:14px; height:14px; border-radius:50%;
-    border:2px solid #14151b; background:#55555f; }
-  .person.running .dot { background:#4ade80; } .person.waiting .dot { background:#facc15; }
-  .person.running { animation:bob .7s ease-in-out infinite alternate; }
-  @keyframes bob { from{margin-top:0} to{margin-top:-4px} }
-  .bubble { position:absolute; left:50%; bottom:calc(100% + 10px); transform:translateX(-50%) scale(.9);
-    width:210px; background:#f4f4f8; color:#191a22; border-radius:12px; padding:8px 10px; font-size:12px;
-    opacity:0; pointer-events:none; transition:.25s; z-index:5; box-shadow:0 10px 24px rgba(0,0,0,.4);
-    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-  .bubble.show { opacity:1; transform:translateX(-50%) scale(1); }
-  .envelope { position:absolute; font-size:26px; z-index:6; transition:all 1.15s ease-in-out;
-    filter:drop-shadow(0 6px 8px rgba(0,0,0,.5)); pointer-events:none; }
-  #feed { border-left:1px solid #26262e; overflow-y:auto; padding:14px; background:#121218; }
-  #feed h2 { font-size:13px; margin:0 0 10px; color:#a7a7b5; }
-  .event { border:1px solid #26262e; border-radius:10px; padding:9px 11px; margin-bottom:9px; background:#17171f; }
-  .event b { color:#d9c8ff; } .event time { color:#777786; font-size:11px; float:right; }
-  .event p { margin:5px 0 0; color:#c9c9d4; font-size:12px; display:-webkit-box; -webkit-line-clamp:3;
-    -webkit-box-orient:vertical; overflow:hidden; }
-  .empty { color:#8a8a96; }
-  /* One clear flow, author-style: who → what → whom, and whether it landed. */
-  #flowbar { position:absolute; left:50%; top:14px; transform:translateX(-50%); z-index:8;
-    display:flex; align-items:center; gap:10px; max-width:min(860px,92%);
-    background:rgba(16,18,28,.88); border:1px solid #343a52; border-radius:999px;
-    padding:8px 16px 8px 10px; box-shadow:0 14px 34px rgba(0,0,0,.5); backdrop-filter:blur(8px); }
-  #flowbar .who { display:flex; align-items:center; gap:7px; font-weight:700; white-space:nowrap; }
-  #flowbar .ava { width:30px; height:30px; border-radius:50%; display:flex; align-items:center;
-    justify-content:center; color:#fff; font-size:13px; font-weight:800; border:2px solid rgba(255,255,255,.7); }
-  #flowbar .track { position:relative; width:190px; height:26px; flex:none; }
-  #flowbar .line { position:absolute; left:0; right:8px; top:12px; border-top:2px dashed #6d76a8; }
-  #flowbar .line::after { content:""; position:absolute; right:-9px; top:-6px;
-    border-left:9px solid #6d76a8; border-top:5px solid transparent; border-bottom:5px solid transparent; }
-  #flowbar .packet { position:absolute; top:1px; left:0; font-size:17px; animation:packet 2.2s ease-in-out infinite; }
-  @keyframes packet { 0%{left:0;opacity:0} 15%{opacity:1} 85%{opacity:1} 100%{left:158px;opacity:0} }
-  #flowbar .what { color:#c9c9d4; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px; }
-  #flowbar .status { flex:none; font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; }
-  #flowbar .status.ok { background:#14532d; color:#86efac; }
-  #flowbar .status.fail { background:#5b1a1a; color:#fca5a5; }
-  #flowbar .status.wait { background:#574410; color:#fde68a; }
-  #flowbar.failed .line { border-top-color:#b4534a; } #flowbar.failed .packet { animation:none; left:74px; }
-  .event .chip { font-size:10px; font-weight:700; padding:1px 7px; border-radius:999px; margin-left:6px; }
-  .event .chip.ok { background:#14532d; color:#86efac; } .event .chip.fail { background:#5b1a1a; color:#fca5a5; }
-</style>
-</head>
-<body>
-<header><h1>🏢 AI 群聊办公室</h1><span id="stamp">加载中…</span><a id="wb" href="#">打开工作台 →</a></header>
-<main>
-  <section id="office"><div id="flowbar" hidden></div></section>
-  <aside id="feed"><h2>互发动态</h2><div id="events"><div class="empty">还没有互发记录。</div></div></aside>
-</main>
+*{box-sizing:border-box} body{margin:0;font:14px/1.55 -apple-system,"PingFang SC",sans-serif;background:#ede8dd}
+button{border:0;border-radius:7px;cursor:pointer;font:inherit}
+#layout{display:grid;grid-template-columns:1fr 320px;height:100vh}
+#officeView{display:flex;flex-direction:column;min-height:0;min-width:0}
+#officeWorkspace{flex:1;min-height:0;display:flex}
+#feed{border-left:1px solid #d9d9c8;overflow-y:auto;padding:14px;background:#f8f5eb;color:#273d32}
+#feed h2{font-size:14px;margin:2px 0 4px} #feed .sub{color:#7a8074;font-size:12px;margin-bottom:12px}
+#feed a{color:#365747}
+.event{border:1px solid #d5dace;border-radius:10px;padding:9px 11px;margin-bottom:9px;background:#fffdf7}
+.event time{color:#929a8a;font-size:11px;float:right} .event p{margin:5px 0 0;font-size:12px;color:#4c584f;
+ display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.chip{font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px}
+.chip.ok{background:#dcf2e2;color:#166534} .chip.fail{background:#fbe3e0;color:#991b1b}
+#flowbar{display:flex;align-items:center;gap:9px;background:#fffdf7;border:1px solid #d5dace;border-radius:999px;
+ padding:7px 14px 7px 8px;margin-bottom:12px;box-shadow:0 6px 18px rgba(60,70,50,.12)}
+#flowbar .who{display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;font-size:12px}
+#flowbar .ava{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800}
+#flowbar .track{position:relative;width:64px;height:22px;flex:none}
+#flowbar .line{position:absolute;left:0;right:8px;top:10px;border-top:2px dashed #8aa48f}
+#flowbar .line::after{content:"";position:absolute;right:-9px;top:-6px;border-left:9px solid #8aa48f;border-top:5px solid transparent;border-bottom:5px solid transparent}
+#flowbar .packet{position:absolute;top:0;left:0;font-size:15px;animation:packet 2.2s ease-in-out infinite}
+@keyframes packet{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:42px;opacity:0}}
+#flowbar.failed .line{border-top-color:#c2604f} #flowbar.failed .packet{animation:none;left:20px}
+#flowbar .what{color:#4c584f;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+@media(max-width:860px){#layout{grid-template-columns:1fr;grid-template-rows:1fr 240px}#feed{border-left:0;border-top:1px solid #d9d9c8}}
+.panel-icon{display:block;width:17px;height:15px;border:1.5px solid currentColor;border-radius:4px;position:relative}
+.panel-icon::before{content:"";position:absolute;inset:0 auto 0 4px;border-left:1.5px solid currentColor}
+.panel-icon.right::before{left:auto;right:4px}
+button.panel-toggle{display:inline-grid;place-items:center;padding:0;width:32px;height:30px;flex:none;background:transparent;color:inherit}
+button.panel-toggle:hover{background:#8882}
+#officeViews #workflowToggle{margin-left:auto;padding:0}
+#officeView{flex:1;display:flex;flex-direction:column;min-height:0}
+.agent-label.offline,.cfg-local.offline{opacity:.55;filter:grayscale(1)}
+.ofhead{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim);flex-wrap:wrap}
+.ofhead b{color:var(--txt);font-size:13px}
+.ofhead .lg{display:inline-flex;align-items:center;gap:6px}
+.ofhead .sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+#ofc{flex:1;width:100%;display:block;background:#0c0e15}
+#officeView{background:#ede8dd;color:#343c37;position:relative}
+.ofhead{border:0;padding:25px 30px 8px;align-items:flex-start;justify-content:space-between;gap:12px;color:#697168}
+.ofhead h2{font-size:24px;letter-spacing:-.8px;color:#303d34;font-weight:650;margin:5px 0 7px}
+.office-eyebrow{font-size:10px;letter-spacing:2.5px;color:#7e806f}
+#officeTask{font-size:12px;color:#798071;max-width:540px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.office-time{display:flex;flex-direction:column;text-align:right;gap:4px;font-size:11px;padding-top:4px}
+.office-time b{font-size:25px!important;color:#374439!important;font-variant-numeric:tabular-nums;font-weight:500}
+.office-time small{font-size:10px;color:#8b9082}
+#officeWorkspace{display:flex;flex:1;min-height:0}
+#officeWeather{font:inherit;color:#374439;background:#f8f3e8;border:1px solid #c8c8b8;border-radius:5px;padding:3px}
+#officeWorkspace{flex-direction:column}
+#officeStage{flex:1;position:relative;min-height:0;overflow:hidden}
+#ofc{position:absolute;inset:0;width:100%;height:100%;background:transparent}
+#officeLabels{position:absolute;inset:0;pointer-events:none}
+.activity-bubble{position:absolute;left:0;top:0;font:14px/1 system-ui;background:#fffbefeb;padding:5px 6px;border-radius:11px;box-shadow:0 2px 7px #283e372e;white-space:nowrap}
+.activity-bubble[hidden]{display:none}
+.agent-label{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;background:#fffcf07d;border:1px solid #fbfae95e;border-radius:5px;padding:2px 5px;max-width:126px;line-height:1.15;white-space:nowrap;color:#26362d}
+.agent-label[hidden]{display:none}
+.agent-label strong{font-size:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.agent-label .agent-state{color:#3f5248;font-size:9px}
+.agent-label .agent-lamp{width:5px;height:5px;flex:none;border-radius:50%;background:#669574}
+.agent-label.busy{background:#fff7d0aa}
+.agent-label.busy .agent-lamp{background:#bc720e}
+.agent-label.error .agent-lamp,.agent-label.offline .agent-lamp{background:#a85649}
+.office-bottom{display:flex;align-items:center;gap:8px;font-size:11px;padding:14px 30px 20px;color:#626f61;border-top:1px solid #dcdccf}
+#ofPhase{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#officeConnection{flex-shrink:0;margin-left:auto;color:#929a8a;font-size:10px}.live-light{width:6px;height:6px;border-radius:50%;background:#7b957c}
+#officeError{position:absolute;inset:30%;padding:20px;background:#fff8eb;border-radius:12px;font-size:14px}
+@media(max-width:800px){aside{width:190px;flex-shrink:0}.ofhead{padding:18px 18px 8px}.ofhead h2{font-size:20px}#officeTask{max-width:240px}.office-time small{display:none}}
+#mentionMenu{position:relative;flex:none;color:var(--txt);font-size:12px}#mentionMenu summary{cursor:pointer;padding:9px;border:1px solid var(--line);border-radius:8px;list-style:none}#mentionChoices{position:absolute;bottom:calc(100% + 8px);left:0;display:grid;gap:4px;padding:8px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:10px}#mentionChoices button{text-align:left;background:#283149}#officeRotate{background:#e4dfd0;color:#374439;padding:6px 9px;font-size:11px}#officeRotate[aria-pressed="true"]{background:#3d594a;color:white}
+#officeTools{position:absolute;bottom:10px;left:20px;display:flex;gap:8px}#officeTools button,#officeInspector button{background:#425c4d;color:white;padding:6px 10px;font-size:11px}.agent-label{pointer-events:auto;cursor:pointer}.agent-label:hover,.agent-label:focus-visible{border-color:#587e64}#officeInspector{position:absolute;top:8px;right:12px;width:min(300px,90%);background:#faf8ee;color:#374439;padding:14px;border-radius:12px;box-shadow:0 4px 20px #263a3933}#officeClose{float:right}#officeJob{font-size:12px;margin:8px 0}#officeReply{white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto;font:12px/1.5 inherit;margin:8px 0}
+#floorViews{display:flex;gap:6px;padding:0 30px 9px}
+#floorViews button{background:#ede6d5;border:1px solid #b6bdab;color:#35483e;padding:6px 11px;font-size:12px}
+#floorViews button[aria-pressed="true"]{background:#365747;color:#fff;border-color:#365747}
+#officeViews [data-view][hidden],#lobbyIntake[hidden]{display:none}
+#officeZoom{position:absolute;right:14px;bottom:10px;display:flex;gap:4px}
+#officeZoom button{background:#425c4d;color:#fff;padding:6px 9px;font-size:11px}
+#liftStatus{position:absolute;top:11px;right:14px;background:#486456e8;color:#fff8e9;border-radius:7px;padding:6px 9px;font-size:11px;pointer-events:none}
+#lobbyIntake{position:absolute;bottom:45px;left:20px;max-width:min(380px,90%);background:#fffbefe8;border:1px solid #c4c2ad;border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:10px;color:#344d42;font-size:12px}
+#receptionTask{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#openReceptionTask{flex:none;padding:5px 8px;font-size:11px;background:#425c4d;color:#fff}
+@media(max-width:800px){#floorViews{padding-inline:18px}}
+#officeViews{display:flex;flex-wrap:wrap;gap:5px;padding:0 30px 10px;border-bottom:1px solid #dcdccf}
+#officeViews button{background:#f8f3e8;color:#364b40;border:1px solid #c8c8b8;padding:5px 12px;font-size:12px}
+#officeViews button[aria-pressed="true"]{background:#365747;color:#fff;border-color:#365747}
+#officeHours{position:absolute;top:11px;left:14px;background:#faf6e9e8;border:1px solid #e8e2d3;border-radius:7px;padding:5px 8px;font-size:11px;color:#3e5146;pointer-events:none}#officeHours:empty{display:none}
+#officeViews button:focus-visible{outline:2px solid #a37343;outline-offset:2px}
+@media(max-width:800px){#officeViews{padding-inline:18px}#officeViews button{padding-inline:8px}}
+.desk-view button,#officeListen{background:#425c4d;color:#fff}
+#officeReply{white-space:normal;font-size:12px;line-height:1.55}
+</style></head><body>
+<div id="layout">
+<div id="officeView" >
+    <div class="ofhead">
+      <div><div class="office-eyebrow">THE TEAM AT WORK</div><h2>AI 群聊办公室 · 3D</h2><p id="officeTask">等待下一个好点子</p></div>
+      <div class="office-time"><span id="skyTxt">日间</span><select id="officeWeather" aria-label="窗外天气"><option value="auto">天气轮换</option><option value="clear">晴天</option><option value="rain">雨天</option><option value="snow">雪天</option></select><b id="ofClock">--:--</b><small>北京时间 · Asia/Shanghai</small><button id="officeRotate" aria-pressed="false">旋转视角</button></div>
+    </div>
+    <nav id="floorViews" aria-label="选择楼层">
+      <button type="button" data-floor="1" aria-pressed="false">1F 大堂</button>
+      <button type="button" data-floor="2" aria-pressed="true">2F 办公</button>
+      <button type="button" data-floor="3" aria-pressed="false">3F 生活</button>
+    </nav>
+    <nav id="officeViews" aria-label="实景图视角">
+      <button type="button" data-view="overview" aria-pressed="true">总览</button>
+      <button type="button" data-view="lobby" aria-pressed="false">入口与电梯</button>
+      <button type="button" data-view="work" aria-pressed="false">工作区</button>
+      <button type="button" data-view="chairman" aria-pressed="false">董事长办公室</button>
+      <button type="button" data-view="lift2" aria-pressed="false">2F 电梯口</button>
+      <button type="button" data-view="lift3" aria-pressed="false">3F 电梯口</button>
+      <button type="button" data-view="canteen" aria-pressed="false">食堂</button>
+      <button type="button" data-view="gym" aria-pressed="false">健身房</button>
+      <button type="button" data-view="spa" aria-pressed="false">淋浴与泳池</button>
+      <button type="button" data-view="dorm" aria-pressed="false">寝室</button>
+      <button type="button" data-view="meeting" aria-pressed="false">会议室</button>
+      <button type="button" data-view="archive" aria-pressed="false">档案室</button>
+      <button type="button" data-view="restroom" aria-pressed="false">卫生间</button>
+      <button type="button" id="officeListen">旁听会议</button>
+      <button type="button" class="panel-toggle" id="workflowToggle" aria-controls="workflowPanel" aria-expanded="true" aria-label="收起任务工作流" title="收起任务工作流"><span class="panel-icon right" aria-hidden="true"></span></button>
+    </nav>
+    <div id="officeWorkspace">
+    <div id="officeStage"><canvas id="ofc" aria-label="实时三维 AI 工作室"></canvas><div id="officeLabels"></div><span id="officeHours"></span><span id="liftStatus"></span><div id="lobbyIntake" hidden><strong>任务收件处</strong><span id="receptionTask"></span><button type="button" id="openReceptionTask">查看任务</button></div><div id="officeZoom" role="group" aria-label="场景缩放"><button id="officeZoomOut" type="button" aria-label="缩小场景">−</button><button id="officeZoomReset" type="button">还原视角</button><button id="officeZoomIn" type="button" aria-label="放大场景">＋</button></div><div id="officeTools"><button id="followOffice" aria-pressed="false">跟随交接</button><button id="shelfOffice">成品架</button><button id="returnOffice" aria-pressed="false">一键回工位</button></div><section id="officeInspector" hidden aria-label="成员任务"><button id="officeClose">关闭</button><h3 id="officePerson"></h3><p id="officeJob"></p><div id="officeReply" class="md-content meeting-prose"></div><button id="officeFocus">查看工位</button><button id="officeChat">返回聊天</button></section><div id="officeError" hidden></div></div>
+      </div>
+    <div class="office-bottom"><span class="live-light"></span><span id="ofDot"></span><button id="navChat" hidden></button><span id="ofPhase">等待任务</span><span id="officeConnection">连接中</span></div>
+  </div>
+<aside id="feed"><h2>互发动态</h2><div class="sub">谁给谁传了啥 · <a id="wb" href="#">打开工作台 →</a></div>
+<div id="flowbar" hidden></div><div id="events"><p>还没有互发记录。</p></div></aside>
+</div>
 <script>
-const token = new URLSearchParams(location.search).get("t") || "";
-document.getElementById("wb").href = "/?t=" + encodeURIComponent(token);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const NAMES = { muse:["Jarvis","J","#7c3aed"], codex:["Codex","C","#0ea5e9"], workbuddy:["WorkBuddy","W","#16a34a"],
-  antigravity:["Antigravity","A","#f59e0b"], deepseek:["DeepSeek","D","#2563eb"], claude:["Claude","Cl","#ea580c"],
-  doubao:["豆包","豆","#db2777"] };
-const ORDER = ["muse","codex","workbuddy","doubao","antigravity","deepseek","claude"];
-let people = {}, seenEvents = new Set(), firstLoad = true, animating = false;
-
-async function api(path) {
-  const r = await fetch(path + "?t=" + encodeURIComponent(token));
-  if (!r.ok) throw new Error(r.status);
-  return r.json();
+const token=new URLSearchParams(location.search).get("t")||"";
+document.getElementById("wb").href="/?t="+encodeURIComponent(token);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const NAMES={muse:["Jarvis","J","#7c3aed"],codex:["Codex","C","#0ea5e9"],workbuddy:["WorkBuddy","W","#16a34a"],
+ antigravity:["Antigravity","A","#f59e0b"],deepseek:["DeepSeek","D","#2563eb"],claude:["Claude","Cl","#ea580c"],doubao:["豆包","豆","#db2777"]};
+const FAILED=/未送达|没收到|没有送到|reconnect|delivery failed|timed out/i;
+const st=ev=>FAILED.test(ev.text)?["fail","✕ 失败"]:["ok","✓ 已送达"];
+async function loadFeed(){
+ try{const r=await fetch("/api/office?t="+encodeURIComponent(token));const d=await r.json();const evs=d.events||[];
+  document.getElementById("events").innerHTML=evs.slice().reverse().map(ev=>`<div class="event"><b>${esc((NAMES[ev.from]||[ev.from])[0])} → ${esc((NAMES[ev.to]||[ev.to||"muse"])[0])}</b><span class="chip ${st(ev)[0]}">${st(ev)[1]}</span><time>${ev.at?new Date(ev.at).toLocaleTimeString("zh-CN",{hour12:false}):""}</time><p>${esc(ev.text)}</p></div>`).join("")||"<p>还没有互发记录。</p>";
+  const ev=evs[evs.length-1],bar=document.getElementById("flowbar");
+  if(ev){const[fn,fi,fc]=NAMES[ev.from]||[ev.from,"?","#64748b"],[tn,ti,tc]=NAMES[ev.to||"muse"]||[ev.to,"?","#64748b"],[cls,label]=st(ev);
+   bar.hidden=false;bar.className=cls==="fail"?"failed":"";
+   bar.innerHTML=`<span class="who"><span class="ava" style="background:${fc}">${esc(fi)}</span>${esc(fn)}</span><span class="track"><span class="line"></span><span class="packet">${cls==="fail"?"💥":"✉️"}</span></span><span class="who"><span class="ava" style="background:${tc}">${esc(ti)}</span>${esc(tn)}</span><span class="what" title="${esc(ev.text)}">「${esc(ev.text)}」</span><span class="chip ${cls}">${label}</span>`;}
+ }catch(e){}
 }
-function layout(list) {
-  const office = document.getElementById("office");
-  const cols = Math.min(4, Math.max(1, list.length));
-  list.forEach((p, i) => {
-    const row = Math.floor(i / cols), col = i % cols;
-    p.x = (col + .5) / cols * 100;
-    p.y = 40 + row * 34;
-    const el = people[p.source]?.el;
-    if (el) { el.style.left = p.x + "%"; el.style.top = p.y + "%"; }
-  });
-  return office;
-}
-function render(sessions) {
-  const bySource = {};
-  for (const s of sessions) {
-    const cur = bySource[s.source];
-    if (!cur) bySource[s.source] = { source:s.source, sessions:[s], state:s.state, latest:s };
-    else { cur.sessions.push(s);
-      if (s.state === "running") cur.state = "running";
-      else if (s.state === "waiting" && cur.state !== "running") cur.state = "waiting";
-      if (String(s.updatedAt||"") > String(cur.latest.updatedAt||"")) cur.latest = s; }
-  }
-  for (const src of ["muse","codex","workbuddy"])
-    if (!bySource[src]) bySource[src] = { source:src, sessions:[], state:"idle", latest:null };
-  const list = Object.values(bySource).sort((a,b) =>
-    (ORDER.indexOf(a.source)+99*(ORDER.indexOf(a.source)<0)) - (ORDER.indexOf(b.source)+99*(ORDER.indexOf(b.source)<0)));
-  const office = document.getElementById("office");
-  if (!office.dataset.built) {
-    office.dataset.built = "1";
-    office.innerHTML = [8,38,68].map(x=>`<div class="window" style="left:${x}%"></div>`).join("") +
-      `<div class="floorsign">3F 生活区 ☕<br>2F 办公区 💻<br>1F 大堂 🛎️</div>
-       <div class="elevator">🛗 电梯</div>
-       <div class="plant" style="left:3%;bottom:4%">🪴</div><div class="plant" style="right:3%;bottom:4%">🌿</div>
-       <div id="flowbar" hidden></div>`;
-  }
-  for (const p of list) {
-    const [name, initial, color] = NAMES[p.source] || [p.source, (p.source||"?")[0].toUpperCase(), "#64748b"];
-    if (!people[p.source]) {
-      const el = document.createElement("div");
-      el.className = "desk"; el.dataset.source = p.source;
-      el.innerHTML = `<div class="person" style="background:${color}">${esc(initial)}<span class="dot"></span>
-        <div class="bubble"></div></div><div class="table"></div>
-        <div class="name">${esc(name)}</div><div class="meta"></div>`;
-      office.appendChild(el);
-      people[p.source] = { el, person: el.querySelector(".person"), bubble: el.querySelector(".bubble") };
-    }
-    const rec = people[p.source];
-    rec.data = p;
-    rec.el.classList.toggle("running", p.state === "running");
-    rec.person.className = "person " + (p.state || "idle");
-    rec.el.querySelector(".meta").textContent =
-      (p.state === "running" ? "💻 干活中 · " : p.state === "waiting" ? "⏳ 等你 · " : "☕ 空闲 · ") +
-      p.sessions.length + " 个会话" + (p.latest?.title ? " · " + p.latest.title : "");
-  }
-  layout(list);
-}
-function showBubble(source, text, ms=5200) {
-  const rec = people[source]; if (!rec) return;
-  rec.bubble.textContent = text; rec.bubble.classList.add("show");
-  clearTimeout(rec.bubbleTimer);
-  rec.bubbleTimer = setTimeout(() => rec.bubble.classList.remove("show"), ms);
-}
-async function animateEvent(ev) {
-  if (animating) return; animating = true;
-  const from = people[ev.from], to = people[ev.to || "muse"];
-  const office = document.getElementById("office");
-  if (from && to && from !== to) {
-    const fr = from.person.getBoundingClientRect(), tr = to.person.getBoundingClientRect(),
-          or = office.getBoundingClientRect();
-    const env = document.createElement("div");
-    env.className = "envelope"; env.textContent = "✉️";
-    env.style.left = (fr.left - or.left + 30) + "px"; env.style.top = (fr.top - or.top - 6) + "px";
-    office.appendChild(env);
-    from.person.style.transform = `translate(${(tr.left-fr.left)*.55}px, ${(tr.top-fr.top)*.55 - 26}px) scale(1.12)`;
-    requestAnimationFrame(() => { env.style.left = (tr.left - or.left + 26) + "px";
-      env.style.top = (tr.top - or.top - 22) + "px"; });
-    showBubble(ev.from, ev.text);
-    await new Promise(r => setTimeout(r, 1250));
-    showBubble(ev.to || "muse", "收到：" + ev.text);
-    from.person.style.transform = "";
-    setTimeout(() => env.remove(), 400);
-    await new Promise(r => setTimeout(r, 900));
-  } else if (from) showBubble(ev.from, ev.text);
-  animating = false;
-}
-const FAILED = /未送达|没收到|没有送到|reconnect|delivery failed|timed out/i;
-const evStatus = ev => FAILED.test(ev.text) ? ["fail","✕ 失败"] : ["ok","✓ 已送达"];
-function renderFlow(ev) {
-  const bar = document.getElementById("flowbar");
-  if (!bar) return;
-  if (!ev) { bar.hidden = true; return; }
-  const [fn, fi, fc] = NAMES[ev.from] || [ev.from, "?", "#64748b"];
-  const [tn, ti, tc] = NAMES[ev.to || "muse"] || [ev.to, "?", "#64748b"];
-  const [cls, label] = evStatus(ev);
-  bar.hidden = false;
-  bar.className = cls === "fail" ? "failed" : "";
-  bar.innerHTML = `<span class="who"><span class="ava" style="background:${fc}">${esc(fi)}</span>${esc(fn)}</span>
-    <span class="track"><span class="line"></span><span class="packet">${cls === "fail" ? "💥" : "✉️"}</span></span>
-    <span class="who"><span class="ava" style="background:${tc}">${esc(ti)}</span>${esc(tn)}</span>
-    <span class="what" title="${esc(ev.text)}">「${esc(ev.text)}」</span>
-    <span class="status ${cls}">${label}</span>`;
-}
-function renderEvents(events) {
-  const box = document.getElementById("events");
-  box.innerHTML = events.slice().reverse().map(ev => `
-    <div class="event"><b>${esc((NAMES[ev.from]||[ev.from])[0])} → ${esc((NAMES[ev.to]||[ev.to||"muse"])[0])}</b><span class="chip ${evStatus(ev)[0]}">${evStatus(ev)[1]}</span>
-    <time>${ev.at ? new Date(ev.at).toLocaleTimeString("zh-CN",{hour12:false}) : ""}</time>
-    <p>${esc(ev.text)}</p></div>`).join("") || '<div class="empty">还没有互发记录。</div>';
-}
-async function load() {
-  try {
-    const d = await api("/api/office");
-    document.getElementById("stamp").textContent = "更新于 " +
-      new Date(d.generatedAt || Date.now()).toLocaleTimeString("zh-CN",{hour12:false}) +
-      " · 干活中会打字动画，互发时员工会走过去送信";
-    render(d.sessions || []);
-    const events = d.events || [];
-    renderEvents(events);
-    renderFlow(events[events.length - 1]);
-    const fresh = events.filter(ev => !seenEvents.has(ev.id));
-    events.forEach(ev => seenEvents.add(ev.id));
-    if (!firstLoad) for (const ev of fresh) await animateEvent(ev);
-    else if (events.length) showBubble(events[events.length-1].from, events[events.length-1].text, 6000);
-    firstLoad = false;
-  } catch (e) {
-    document.getElementById("stamp").textContent = "读取失败：" + e.message;
-  }
-}
-load(); setInterval(load, 3000);
+loadFeed();setInterval(loadFeed,3000);
 </script>
-</body>
-</html>
+<script type="module" src="/office-assets/office.mjs"></script>
+</body></html>
