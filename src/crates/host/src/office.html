@@ -135,7 +135,8 @@ function render(sessions) {
     office.innerHTML = [8,38,68].map(x=>`<div class="window" style="left:${x}%"></div>`).join("") +
       `<div class="floorsign">3F 生活区 ☕<br>2F 办公区 💻<br>1F 大堂 🛎️</div>
        <div class="elevator">🛗 电梯</div>
-       <div class="plant" style="left:3%;bottom:4%">🪴</div><div class="plant" style="right:3%;bottom:4%">🌿</div>`;
+       <div class="plant" style="left:3%;bottom:4%">🪴</div><div class="plant" style="right:3%;bottom:4%">🌿</div>
+       <div id="flowbar" hidden></div>`;
   }
   for (const p of list) {
     const [name, initial, color] = NAMES[p.source] || [p.source, (p.source||"?")[0].toUpperCase(), "#64748b"];
@@ -187,10 +188,11 @@ async function animateEvent(ev) {
   } else if (from) showBubble(ev.from, ev.text);
   animating = false;
 }
-const FAILED = /失败|错误|未送达|没收到|reconnect|error|failed|timed out/i;
+const FAILED = /未送达|没收到|没有送到|reconnect|delivery failed|timed out/i;
 const evStatus = ev => FAILED.test(ev.text) ? ["fail","✕ 失败"] : ["ok","✓ 已送达"];
 function renderFlow(ev) {
   const bar = document.getElementById("flowbar");
+  if (!bar) return;
   if (!ev) { bar.hidden = true; return; }
   const [fn, fi, fc] = NAMES[ev.from] || [ev.from, "?", "#64748b"];
   const [tn, ti, tc] = NAMES[ev.to || "muse"] || [ev.to, "?", "#64748b"];
