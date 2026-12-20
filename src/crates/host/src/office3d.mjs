@@ -532,7 +532,7 @@ box(meeting, .24, 1.05, 11.6, '#d8d5c7', 4.86, .525, 0);
 rounded(meeting, 8.3, .04, 8.8, '#a8b6a4', 0, .03, .15, .24);
 rounded(meeting, 6.8, .2, 1.29, '#a38160', 0, .14, -4.52, .12);
 rounded(meeting, 7.1, 1.56, .11, '#3e5147', 0, 2.75, -5.48, .12);
-sign(meeting, '每日新闻会议', 5.1, '#3e5147', 0, 2.82, -5.39);
+sign(meeting, '会议室', 5.1, '#3e5147', 0, 2.82, -5.39);
 cylinder(meeting, 2.15, 2.15, .17, '#c59b68', 0, .88, 0);
 cylinder(meeting, .52, .8, .77, '#725746', 0, .42, 0);
 for (const angle of Object.values(meetingSeats)) {
@@ -1255,7 +1255,7 @@ homeButton.onclick = () => {
   holdAtDesks = !holdAtDesks;
   homeButton.setAttribute('aria-pressed', String(holdAtDesks));
   homeButton.textContent = holdAtDesks ? '恢复自由活动' : '一键回工位';
-  if (holdAtDesks && latest?.newsMeeting?.status !== 'running') resetMotion(false);
+  if (holdAtDesks) resetMotion(false);
 };
 byId('shelfOffice').onclick = () => document.getElementById('feed')?.scrollIntoView({behavior:'smooth'});
 const pick = new THREE.Raycaster();
@@ -1279,7 +1279,6 @@ byId('ofc').addEventListener('click', event => {
   }
 });
 
-let meetingStartedAt = 0;
 let visible = true, latest = null, initialized = false, runId = null, conversation = null, cursor = 0;
 let transfers = [], deferredHandoffs = [], transfer = null, elapsed = 0, frameCount = 0, frameMs = 0, connected = false;
 const wellnessModes = new Set(['gym', 'pool', 'shower']);
@@ -1759,22 +1758,6 @@ function updateRoomRoutine(actor, hour) {
   }
   const travelling = Object.values(actors).some(other => other !== actor && other.floor === actor.floor && ((other.path.length &&
     (other.visit || other.mode === 'return')) || other.mode === 'mealQueue'));
-  if (!latest?.abort && latest?.newsMeeting?.status === 'running') {
-    const entranceBusy = Object.values(actors).some(member => member.mode === 'meeting' && member.path.length);
-    if (!entranceBusy && actor.mode !== 'meeting' && elapsed >= meetingStartedAt + actor.index * .55 && !actor.path.length) {
-      actor.visit = meeting;
-      actor.idleStop = null;
-      actor.cup.visible = false;
-      actor.waterStep = '';
-      move(actor, [...exitToAisle(actor), [6.05, sharedAisle], ...meetingApproach, ...meetingRoute(actor)], 'meeting');
-    }
-    return;
-  }
-  if (actor.mode === 'meeting') {
-    if (!travelling && !actor.path.length) move(actor,
-      [...meetingRoute(actor).reverse(), ...meetingApproach.slice().reverse(), [6.05, sharedAisle], ...approach(actor)], 'return');
-    return;
-  }
   if (holdAtDesks || actor.path.length) return;
   if (transfer?.from === actor.key || transfer?.to === actor.key || actor.mode === 'return') return;
   if (transfers.some(job => job.from === actor.key || job.to === actor.key)) return;
@@ -1833,12 +1816,8 @@ function acceptState(state) {
   latest = state;
   const changed = runId !== state.office.runId || conversation !== state.conv.id;
   if (changed) {
-    resetMotion(!initialized, state.newsMeeting?.status !== 'running');
+    resetMotion(!initialized, true);
     deferredHandoffs = [];
-    if (state.newsMeeting?.status === 'running') {
-      meetingStartedAt = elapsed;
-      byId('officeViews').querySelector('[data-view="meeting"]').click();
-    }
   }
   const initial = !initialized || !visible || document.hidden || (changed && !state.running);
   if (changed) cursor = 0;
@@ -1881,7 +1860,7 @@ function acceptState(state) {
     actor.task = actor.workbench ? '处理工作台消息'
       : actor.active ? (status === 'waiting' ? '等待人工回复 · ' : '') + (current?.label || job?.label || (key === 'hermes' ? '故障分析与复核' : '处理中'))
       : actor.offline ? member.channel : actor.error ? '任务出错，请查看聊天' : done ? '已完成 ' + done + ' 步' : '';
-    if (actor.active && !wasActive && (actor.floor !== 2 || actor.liftTrip || onOfficeBreak(actor) || actor.visit && actor.mode !== 'meeting')) returnHome(actor);
+    if (actor.active && !wasActive && (actor.floor !== 2 || actor.liftTrip || onOfficeBreak(actor) || actor.visit)) returnHome(actor);
     actor.statusLabel = actor.active ? (status === 'waiting' && !actor.workbench ? '等待' : '忙碌')
       : actor.offline ? '离线' : actor.error ? '出错' : '空闲';
     actor.detail.textContent = actor.statusLabel;
@@ -2560,13 +2539,6 @@ function updateActor(actor, dt, hour = officeHour) {
   }
   actor.walkBlend=lerp(actor.walkBlend||0,actor.walking?1:0,Math.min(1,dt*8));
   const scheduled = roomForHour(hour);
-  const inMeeting = actor.mode === 'meeting' && !actor.path.length;
-  const speaking = inMeeting && latest?.newsMeeting?.speaker === actor.key;
-  if (inMeeting) {
-    actor.sitting = true;
-    const angle = meetingSeats[actor.key];
-    actor.root.rotation.y = Math.atan2(-Math.cos(angle), -Math.sin(angle));
-  }
   const resting = !actor.path.length && actor.mode === 'dorm' && scheduled === 'dorm';
   const eating = !actor.path.length && actor.mode === 'canteen' && scheduled === 'canteen';
   const exercising = !actor.path.length && actor.mode === 'gym';
@@ -2582,11 +2554,11 @@ function updateActor(actor, dt, hour = officeHour) {
     : transfer?.to === actor.key && transfer.stage === 'handover' ? '接收资料' : '';
   const campusLabel = {chatWalk:'去找同事',chat:'小聊',pool:'游泳',shower:'淋浴',lobbyVisit:'路过大堂',
     liftQueued:'等候电梯',liftWalk:'去电梯口',liftBoard:'进电梯',liftRide:'去 '+actor.liftTrip?.to+'F',liftExit:'出电梯'};
-  const detail = transferLabel || campusLabel[actor.mode] || (actor.mode === 'restroom' ? (actor.restroomStep?.phase === 'wash' ? '洗手' : '去卫生间') : inMeeting ? (speaking ? actor.task || '发言中' : '聆听') : resting ? '睡觉' : eating ? '用餐' : exercising ? '锻炼' : actor.mode === 'mealApproach' ? (actor.walking ? '一起去食堂' : '排队领餐') : actor.mode === 'mealQueue' ? (actor.servedAt ? '打饭中' : '等候领餐') :
+  const detail = transferLabel || campusLabel[actor.mode] || (actor.mode === 'restroom' ? (actor.restroomStep?.phase === 'wash' ? '洗手' : '去卫生间') : resting ? '睡觉' : eating ? '用餐' : exercising ? '锻炼' : actor.mode === 'mealApproach' ? (actor.walking ? '一起去食堂' : '排队领餐') : actor.mode === 'mealQueue' ? (actor.servedAt ? '打饭中' : '等候领餐') :
     ['idleWalk', 'idleStop'].includes(actor.mode) ? actor.idleStop.label : actor.task);
   // Keep labels compact; the full activity remains available on hover and in the inspector.
   const labelDetail = transferLabel ? (transfer?.from === actor.key ? '交接' : '接收')
-    : inMeeting ? (speaking ? '发言' : '旁听') : campusLabel[actor.mode] || (exercising ? '锻炼' : resting ? '睡觉' : actor.statusLabel || '空闲');
+    : campusLabel[actor.mode] || (exercising ? '锻炼' : resting ? '睡觉' : actor.statusLabel || '空闲');
   if (actor.detail.textContent !== labelDetail) actor.detail.textContent = labelDetail;
   if (transferLabel) actor.label.title = transferLabel;
   else actor.label.title = detail || labelDetail;
@@ -2600,7 +2572,7 @@ function updateActor(actor, dt, hour = officeHour) {
   }
   if (actor.mode === 'idleStop' && actor.idleStop?.seated) actor.body.position.z = -.49 * actor.pose;
   if (actor.restroomStep?.phase === 'stall' && !actor.path.length) actor.body.position.z = -.29 * actor.pose;
-  if (eating || (inMeeting && actor.sitting)) actor.body.position.y += .04;
+  if (eating) actor.body.position.y += .04;
   for (let i = 0; i < 2; i++) {
     const stride = Math.sin(actor.step+i*Math.PI)*.43*actor.walkBlend;
     actor.legs[i].hip.rotation.x = -actor.pose * 1.35 + stride;
@@ -2608,10 +2580,6 @@ function updateActor(actor, dt, hour = officeHour) {
     const working = actor.active && actor.mode === 'desk';
     actor.arms[i].shoulder.rotation.x = actor.hand ? -1.15 : actor.file.visible && i === 1 ? -.6 : working ? -.55 + Math.sin(elapsed * 9 + i) * .045 : -.08-stride*.7;
     actor.arms[i].elbow.rotation.x = actor.hand ? -.45 : working ? -.9 : actor.file.visible ? -.8 : -.2;
-  }
-  if (speaking) {
-    actor.arms[0].shoulder.rotation.x = -.45 + Math.sin(elapsed * 6) * .32;
-    actor.arms[0].elbow.rotation.x = -.6;
   }
   actor.head.rotation.y = actor.walking || actor.active ? 0 : Math.sin(elapsed * .7 + actor.index) * .12;
   updateIdle(actor, scheduled);
@@ -2812,7 +2780,7 @@ function updateOfficeHours() {
     lift3:'食堂、健身房与寝室',
     spa: '小泳池 · 淋浴间',
     archive: '按事件保存，持续跟进',
-    meeting: '每天 18:00 · ' + (latest?.newsMeeting?.status === 'running' ? '会议进行中' : '新闻会议'),
+    meeting: '会议室 · 圆桌讨论区',
   };
   byId('officeHours').textContent = label[selectedView] || '';
 }

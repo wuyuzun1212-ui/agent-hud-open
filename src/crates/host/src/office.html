@@ -148,7 +148,7 @@ button.panel-toggle:hover{background:#8882}
 #officeHours{position:absolute;top:11px;left:14px;background:#faf6e9e8;border:1px solid #e8e2d3;border-radius:7px;padding:5px 8px;font-size:11px;color:#3e5146;pointer-events:none}#officeHours:empty{display:none}
 #officeViews button:focus-visible{outline:2px solid #a37343;outline-offset:2px}
 @media(max-width:800px){#officeViews{padding-inline:18px}#officeViews button{padding-inline:8px}}
-.desk-view button,#officeListen{background:#425c4d;color:#fff}
+.desk-view button{background:#425c4d;color:#fff}
 #officeReply{white-space:normal;font-size:12px;line-height:1.55}
 
 /* Embedded in the app's right pane (~750px): compact chrome, feed stays right. */
@@ -190,7 +190,6 @@ button.panel-toggle:hover{background:#8882}
       <button type="button" data-view="meeting" aria-pressed="false">会议室</button>
       <button type="button" data-view="archive" aria-pressed="false">档案室</button>
       <button type="button" data-view="restroom" aria-pressed="false">卫生间</button>
-      <button type="button" id="officeListen">旁听会议</button>
       <button type="button" class="panel-toggle" id="workflowToggle" aria-controls="workflowPanel" aria-expanded="true" aria-label="收起任务工作流" title="收起任务工作流"><span class="panel-icon right" aria-hidden="true"></span></button>
     </nav>
     <div id="officeWorkspace">
