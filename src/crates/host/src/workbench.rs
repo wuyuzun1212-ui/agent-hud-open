@@ -43,11 +43,12 @@ impl Workbench {
         Self::default()
     }
 
-    fn url(&self) -> Option<String> {
+    fn url(&self) -> Option<String> { self.url_path("/") }
+    fn url_path(&self, path: &str) -> Option<String> {
         let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state
             .as_ref()
-            .map(|running| format!("http://127.0.0.1:{}/?t={}", running.port, running.token))
+            .map(|running| format!("http://127.0.0.1:{}{}?t={}", running.port, path, running.token))
     }
 }
 
@@ -76,7 +77,13 @@ impl ProductExtension for Workbench {
         Ok(())
     }
 
-    fn request(&self, _method: &str, _params: Value) -> Result<Value, String> {
+    fn request(&self, method: &str, _params: Value) -> Result<Value, String> {
+        // The Settings sidebar's AI office entry (under the workbench one).
+        if method == "open_office" {
+            let url = self.url_path("/office").ok_or("The workbench is not running yet")?;
+            open_browser(&url)?;
+            return Ok(json!({}));
+        }
         Err("The Muse workbench has no settings requests".into())
     }
 
@@ -165,6 +172,8 @@ fn handle(
     } else {
         match path.as_str() {
             "/" => ("200 OK", "text/html; charset=utf-8", PAGE.to_owned()),
+            "/office" => ("200 OK", "text/html; charset=utf-8", OFFICE_PAGE.to_owned()),
+            "/api/office" => json_reply(snapshot().map(|value| office_data(&value))),
             "/api/snapshot" => json_reply(snapshot().map(|value| trim_snapshot(&value))),
             "/api/detail" => {
                 let id = params
@@ -244,6 +253,45 @@ fn percent_decode(value: &str) -> String {
 }
 
 const PAGE: &str = include_str!("workbench.html");
+const OFFICE_PAGE: &str = include_str!("office.html");
+
+/// The AI office: who is at which desk (sessions by source) plus the real
+/// agent-to-agent messages Jarvis received, from the Muse mailbox bridge
+/// (`~/.muse-hud/inbox.jsonl`). Each event names its sender client, so the
+/// page can walk that employee over to Jarvis's desk with the message.
+fn office_data(snapshot: &Value) -> Value {
+    json!({
+        "generatedAt": snapshot["generatedAt"],
+        "sessions": snapshot["sessions"],
+        "events": inbox_events(),
+    })
+}
+
+fn inbox_events() -> Vec<Value> {
+    let Some(home) = std::env::var_os("HOME") else { return Vec::new() };
+    let path = std::path::Path::new(&home).join(".muse-hud/inbox.jsonl");
+    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    let mut events: Vec<Value> = text.lines().filter_map(parse_inbox_line).collect();
+    if events.len() > 30 { events.drain(..events.len() - 30); }
+    events
+}
+
+fn parse_inbox_line(line: &str) -> Option<Value> {
+    let row: Value = serde_json::from_str(line).ok()?;
+    let text = row["text"].as_str()?;
+    // "[Agent HUD · 来自 Codex · m-… · 发送方 …]\n\n<body>" (or "from Codex").
+    let (head, body) = text.split_once("\n\n").unwrap_or(("", text));
+    let from = head.split('·').nth(1).map(|part| {
+        part.trim().trim_start_matches("来自").trim_start_matches("from").trim().to_lowercase()
+    }).filter(|name| !name.is_empty()).unwrap_or_else(|| "muse".into());
+    Some(json!({
+        "id": row["requestId"].as_str().unwrap_or_default(),
+        "at": row["at"],
+        "from": from,
+        "to": "muse",
+        "text": body.chars().take(240).collect::<String>(),
+    }))
+}
 
 #[cfg(test)]
 mod tests {
@@ -255,6 +303,16 @@ mod tests {
         assert_eq!(path, "/api/detail");
         assert_eq!(params[0], ("id".into(), "muse:jarvis-main".into()));
         assert_eq!(params[1], ("t".into(), "abc".into()));
+    }
+
+    #[test]
+    fn inbox_line_names_its_sender() {
+        let event = parse_inbox_line(
+            r#"{"at":1,"requestId":"m-1","sessionId":"muse:jarvis-main","text":"[Agent HUD · 来自 Codex · m-1 · 发送方 abc]\n\nHUD闭环收到"}"#,
+        ).unwrap();
+        assert_eq!(event["from"], "codex");
+        assert_eq!(event["to"], "muse");
+        assert_eq!(event["text"], "HUD闭环收到");
     }
 
     #[test]

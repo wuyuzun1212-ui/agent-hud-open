@@ -37,6 +37,22 @@ pub(crate) fn open_workbench(app: tauri::AppHandle) {
     open(&app, WebRoute::Local);
 }
 
+/// The Settings sidebar's AI office entry, right under the workbench one:
+/// the product extension serves the office page on the same local server.
+#[tauri::command]
+pub(crate) fn open_office(app: tauri::AppHandle) {
+    use tauri::Manager;
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(product) = app.state::<Service>().extension.clone() else {
+            return;
+        };
+        if let Err(error) = product.request("open_office", serde_json::json!({})) {
+            eprintln!("Agent HUD AI office: {error}");
+        }
+    });
+}
+
 /// Opens the page by `route`, off the menu's thread, and Settings beside it
 /// when the product names a page there.
 pub(super) fn open(app: &tauri::AppHandle, route: WebRoute) {

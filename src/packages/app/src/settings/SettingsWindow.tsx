@@ -199,7 +199,9 @@ export function SettingsWindow({
                           onClick={() =>
                             id === "workbench"
                               ? void invoke("open_workbench")
-                              : go(id)
+                              : id === "office"
+                                ? void invoke("open_office")
+                                : go(id)
                           }
                           aria-current={page === id ? "page" : undefined}
                         >

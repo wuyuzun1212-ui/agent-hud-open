@@ -157,6 +157,7 @@ pub fn run_with_options(
                 coordinator::hud_update_notice,
                 coordinator::open_update,
                 tray::web::open_workbench,
+                tray::web::open_office,
                 web_sign_in::web_sign_in,
             ];
             // A sign-in window shows another site's page: none of Agent

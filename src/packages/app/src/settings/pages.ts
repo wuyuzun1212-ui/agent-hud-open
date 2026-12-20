@@ -5,6 +5,7 @@ import {
   Coins,
   LayoutDashboard,
   Download,
+  Building2,
   FlaskConical,
   Globe,
   MessagesSquare,
@@ -151,6 +152,17 @@ const builtInPages = (
     icon: Globe,
     color: "#5856d6",
     description: t("Open web workbench"),
+    group: "about",
+  },
+  {
+    // Ethan's AI group-chat office, revived inside HUD: every connected
+    // agent has a desk, and agent-to-agent messages walk the sender over.
+    // Sits right under the workbench entry, where he asked for it.
+    id: "office",
+    label: t("AI office"),
+    icon: Building2,
+    color: "#16a34a",
+    description: t("AI office"),
     group: "about",
   },
 ];

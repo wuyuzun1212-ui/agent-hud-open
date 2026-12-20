@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 群聊办公室</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.55 -apple-system,"PingFang SC",sans-serif; background:#0e0f13; color:#e8e8ec; }
+  header { padding:14px 20px; border-bottom:1px solid #26262e; display:flex; gap:12px; align-items:baseline; }
+  header h1 { font-size:16px; margin:0; } header span { color:#8a8a96; font-size:12px; }
+  header a { color:#a78bfa; text-decoration:none; font-size:12px; margin-left:auto; }
+  main { display:grid; grid-template-columns:1fr 320px; height:calc(100vh - 53px); }
+  #office { position:relative; overflow:hidden; background:
+    linear-gradient(180deg,#1a1d2b 0 34%,#23202a 34% 36%,#2b2430 36% 100%); }
+  #office::before { content:""; position:absolute; inset:36% 0 0; background:
+    repeating-linear-gradient(90deg,transparent 0 118px,rgba(255,255,255,.045) 118px 120px),
+    repeating-linear-gradient(0deg,transparent 0 74px,rgba(255,255,255,.035) 74px 76px); }
+  .window { position:absolute; top:5%; width:19%; height:24%; border:3px solid #343a52; border-radius:6px;
+    background:linear-gradient(180deg,#2c3a5e,#1c2745); box-shadow:inset 0 0 40px rgba(120,160,255,.25); }
+  .window::after { content:""; position:absolute; left:50%; top:0; bottom:0; width:3px; background:#343a52; }
+  .plant { position:absolute; font-size:34px; filter:drop-shadow(0 6px 6px rgba(0,0,0,.4)); }
+  .elevator { position:absolute; right:4%; top:6%; width:86px; height:27%; border:3px solid #4a4f68;
+    border-radius:8px 8px 0 0; background:linear-gradient(90deg,#3a3f57 49%,#2c3047 50%,#3a3f57 51%);
+    color:#ffd479; text-align:center; font-size:12px; padding-top:6px; }
+  .floorsign { position:absolute; left:4%; top:6%; color:#cfd4ff; font-size:13px; line-height:1.9;
+    background:rgba(20,22,34,.65); border:1px solid #343a52; border-radius:8px; padding:6px 10px; }
+  .desk { position:absolute; width:190px; transform:translate(-50%,0); text-align:center; }
+  .desk .table { height:54px; margin-top:64px; border-radius:8px 8px 4px 4px; position:relative;
+    background:linear-gradient(180deg,#6b4a35,#4c3423); box-shadow:0 14px 22px rgba(0,0,0,.45); }
+  .desk .table::before { content:""; position:absolute; left:50%; top:-34px; transform:translateX(-50%);
+    width:74px; height:46px; border-radius:5px; background:#10131c; border:2px solid #3a4058;
+    box-shadow:inset 0 0 0 4px #161b2a, inset 0 0 18px rgba(110,160,255,.35); }
+  .desk.running .table::before { box-shadow:inset 0 0 0 4px #14251c, inset 0 0 22px rgba(74,222,128,.55); }
+  .desk .name { margin-top:8px; font-weight:700; }
+  .desk .meta { color:#a7a7b5; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .person { position:absolute; left:50%; top:0; width:52px; height:52px; margin-left:-26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:800; color:#fff;
+    border:3px solid rgba(255,255,255,.75); box-shadow:0 8px 18px rgba(0,0,0,.5); z-index:3;
+    transition:transform 1.15s ease-in-out; }
+  .person .dot { position:absolute; right:-2px; bottom:-2px; width:14px; height:14px; border-radius:50%;
+    border:2px solid #14151b; background:#55555f; }
+  .person.running .dot { background:#4ade80; } .person.waiting .dot { background:#facc15; }
+  .person.running { animation:bob .7s ease-in-out infinite alternate; }
+  @keyframes bob { from{margin-top:0} to{margin-top:-4px} }
+  .bubble { position:absolute; left:50%; bottom:calc(100% + 10px); transform:translateX(-50%) scale(.9);
+    width:210px; background:#f4f4f8; color:#191a22; border-radius:12px; padding:8px 10px; font-size:12px;
+    opacity:0; pointer-events:none; transition:.25s; z-index:5; box-shadow:0 10px 24px rgba(0,0,0,.4);
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .bubble.show { opacity:1; transform:translateX(-50%) scale(1); }
+  .envelope { position:absolute; font-size:26px; z-index:6; transition:all 1.15s ease-in-out;
+    filter:drop-shadow(0 6px 8px rgba(0,0,0,.5)); pointer-events:none; }
+  #feed { border-left:1px solid #26262e; overflow-y:auto; padding:14px; background:#121218; }
+  #feed h2 { font-size:13px; margin:0 0 10px; color:#a7a7b5; }
+  .event { border:1px solid #26262e; border-radius:10px; padding:9px 11px; margin-bottom:9px; background:#17171f; }
+  .event b { color:#d9c8ff; } .event time { color:#777786; font-size:11px; float:right; }
+  .event p { margin:5px 0 0; color:#c9c9d4; font-size:12px; display:-webkit-box; -webkit-line-clamp:3;
+    -webkit-box-orient:vertical; overflow:hidden; }
+  .empty { color:#8a8a96; }
+</style>
+</head>
+<body>
+<header><h1>🏢 AI 群聊办公室</h1><span id="stamp">加载中…</span><a id="wb" href="#">打开工作台 →</a></header>
+<main>
+  <section id="office"></section>
+  <aside id="feed"><h2>互发动态</h2><div id="events"><div class="empty">还没有互发记录。</div></div></aside>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get("t") || "";
+document.getElementById("wb").href = "/?t=" + encodeURIComponent(token);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const NAMES = { muse:["Jarvis","J","#7c3aed"], codex:["Codex","C","#0ea5e9"], workbuddy:["WorkBuddy","W","#16a34a"],
+  antigravity:["Antigravity","A","#f59e0b"], deepseek:["DeepSeek","D","#2563eb"], claude:["Claude","Cl","#ea580c"],
+  doubao:["豆包","豆","#db2777"] };
+const ORDER = ["muse","codex","workbuddy","doubao","antigravity","deepseek","claude"];
+let people = {}, seenEvents = new Set(), firstLoad = true, animating = false;
+
+async function api(path) {
+  const r = await fetch(path + "?t=" + encodeURIComponent(token));
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function layout(list) {
+  const office = document.getElementById("office");
+  const cols = Math.min(4, Math.max(1, list.length));
+  list.forEach((p, i) => {
+    const row = Math.floor(i / cols), col = i % cols;
+    p.x = (col + .5) / cols * 100;
+    p.y = 40 + row * 34;
+    const el = people[p.source]?.el;
+    if (el) { el.style.left = p.x + "%"; el.style.top = p.y + "%"; }
+  });
+  return office;
+}
+function render(sessions) {
+  const bySource = {};
+  for (const s of sessions) {
+    const cur = bySource[s.source];
+    if (!cur) bySource[s.source] = { source:s.source, sessions:[s], state:s.state, latest:s };
+    else { cur.sessions.push(s);
+      if (s.state === "running") cur.state = "running";
+      else if (s.state === "waiting" && cur.state !== "running") cur.state = "waiting";
+      if (String(s.updatedAt||"") > String(cur.latest.updatedAt||"")) cur.latest = s; }
+  }
+  for (const src of ["muse","codex","workbuddy"])
+    if (!bySource[src]) bySource[src] = { source:src, sessions:[], state:"idle", latest:null };
+  const list = Object.values(bySource).sort((a,b) =>
+    (ORDER.indexOf(a.source)+99*(ORDER.indexOf(a.source)<0)) - (ORDER.indexOf(b.source)+99*(ORDER.indexOf(b.source)<0)));
+  const office = document.getElementById("office");
+  if (!office.dataset.built) {
+    office.dataset.built = "1";
+    office.innerHTML = [8,38,68].map(x=>`<div class="window" style="left:${x}%"></div>`).join("") +
+      `<div class="floorsign">3F 生活区 ☕<br>2F 办公区 💻<br>1F 大堂 🛎️</div>
+       <div class="elevator">🛗 电梯</div>
+       <div class="plant" style="left:3%;bottom:4%">🪴</div><div class="plant" style="right:3%;bottom:4%">🌿</div>`;
+  }
+  for (const p of list) {
+    const [name, initial, color] = NAMES[p.source] || [p.source, (p.source||"?")[0].toUpperCase(), "#64748b"];
+    if (!people[p.source]) {
+      const el = document.createElement("div");
+      el.className = "desk"; el.dataset.source = p.source;
+      el.innerHTML = `<div class="person" style="background:${color}">${esc(initial)}<span class="dot"></span>
+        <div class="bubble"></div></div><div class="table"></div>
+        <div class="name">${esc(name)}</div><div class="meta"></div>`;
+      office.appendChild(el);
+      people[p.source] = { el, person: el.querySelector(".person"), bubble: el.querySelector(".bubble") };
+    }
+    const rec = people[p.source];
+    rec.data = p;
+    rec.el.classList.toggle("running", p.state === "running");
+    rec.person.className = "person " + (p.state || "idle");
+    rec.el.querySelector(".meta").textContent =
+      (p.state === "running" ? "💻 干活中 · " : p.state === "waiting" ? "⏳ 等你 · " : "☕ 空闲 · ") +
+      p.sessions.length + " 个会话" + (p.latest?.title ? " · " + p.latest.title : "");
+  }
+  layout(list);
+}
+function showBubble(source, text, ms=5200) {
+  const rec = people[source]; if (!rec) return;
+  rec.bubble.textContent = text; rec.bubble.classList.add("show");
+  clearTimeout(rec.bubbleTimer);
+  rec.bubbleTimer = setTimeout(() => rec.bubble.classList.remove("show"), ms);
+}
+async function animateEvent(ev) {
+  if (animating) return; animating = true;
+  const from = people[ev.from], to = people[ev.to || "muse"];
+  const office = document.getElementById("office");
+  if (from && to && from !== to) {
+    const fr = from.person.getBoundingClientRect(), tr = to.person.getBoundingClientRect(),
+          or = office.getBoundingClientRect();
+    const env = document.createElement("div");
+    env.className = "envelope"; env.textContent = "✉️";
+    env.style.left = (fr.left - or.left + 30) + "px"; env.style.top = (fr.top - or.top - 6) + "px";
+    office.appendChild(env);
+    from.person.style.transform = `translate(${(tr.left-fr.left)*.55}px, ${(tr.top-fr.top)*.55 - 26}px) scale(1.12)`;
+    requestAnimationFrame(() => { env.style.left = (tr.left - or.left + 26) + "px";
+      env.style.top = (tr.top - or.top - 22) + "px"; });
+    showBubble(ev.from, ev.text);
+    await new Promise(r => setTimeout(r, 1250));
+    showBubble(ev.to || "muse", "收到：" + ev.text);
+    from.person.style.transform = "";
+    setTimeout(() => env.remove(), 400);
+    await new Promise(r => setTimeout(r, 900));
+  } else if (from) showBubble(ev.from, ev.text);
+  animating = false;
+}
+function renderEvents(events) {
+  const box = document.getElementById("events");
+  box.innerHTML = events.slice().reverse().map(ev => `
+    <div class="event"><b>${esc((NAMES[ev.from]||[ev.from])[0])} → ${esc((NAMES[ev.to]||[ev.to||"muse"])[0])}</b>
+    <time>${ev.at ? new Date(ev.at).toLocaleTimeString("zh-CN",{hour12:false}) : ""}</time>
+    <p>${esc(ev.text)}</p></div>`).join("") || '<div class="empty">还没有互发记录。</div>';
+}
+async function load() {
+  try {
+    const d = await api("/api/office");
+    document.getElementById("stamp").textContent = "更新于 " +
+      new Date(d.generatedAt || Date.now()).toLocaleTimeString("zh-CN",{hour12:false}) +
+      " · 干活中会打字动画，互发时员工会走过去送信";
+    render(d.sessions || []);
+    const events = d.events || [];
+    renderEvents(events);
+    const fresh = events.filter(ev => !seenEvents.has(ev.id));
+    events.forEach(ev => seenEvents.add(ev.id));
+    if (!firstLoad) for (const ev of fresh) await animateEvent(ev);
+    else if (events.length) showBubble(events[events.length-1].from, events[events.length-1].text, 6000);
+    firstLoad = false;
+  } catch (e) {
+    document.getElementById("stamp").textContent = "读取失败：" + e.message;
+  }
+}
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>
