@@ -151,7 +151,7 @@ const builtInPages = (
     label: t("Open web workbench"),
     icon: Globe,
     color: "#5856d6",
-    description: t("Open web workbench"),
+    description: t("Open the session timeline in your browser."),
     group: "about",
   },
   {
